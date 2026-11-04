@@ -17,7 +17,13 @@ test('blank generation locks the complete operation so reset and another import 
 
 for(const stage of ['catalog-read','draft-open'])test(`startup recovers if another tab deletes the project during ${stage}`,{tag:'@compatibility'},async({page,context,baseURL})=>{
   const hold=`if(window.holdCatalogStartup){window.holdCatalogStartup=false;window.catalogHeld=true;await new Promise(resolve=>window.releaseCatalog=resolve);}`;
-  await context.route(stage==='catalog-read'?'**/project-tools.mjs*':'**/autosave-tools.mjs*',async route=>{const response=await route.fetch(),source=await response.text(),body=stage==='catalog-read'?source.replace('const value=await catalog.read();active=value.active;',`const value=await catalog.read();${hold}active=value.active;`):source.replace('store = await openDraftStore',`${hold}store = await openDraftStore`);await route.fulfill({response,body});});
+  await context.route(stage==='catalog-read'?'**/project-tools.mjs*':'**/autosave-tools.mjs*',async route=>{
+    const response=await route.fetch(),source=await response.text();
+    const point=stage==='catalog-read'?'const value=await catalog.read();active=':'store = await openDraftStore';
+    expect(source).toContain(point);
+    const body=source.replace(point,stage==='catalog-read'?`const value=await catalog.read();${hold}active=`:`${hold}${point}`);
+    await route.fulfill({response,body});
+  });
   await ready(page);await load(page);await saved(page);const other=await context.newPage();
   await other.addInitScript(()=>{if(!sessionStorage.getItem('held-catalog-once')){sessionStorage.setItem('held-catalog-once','true');window.holdCatalogStartup=true;}});await other.goto(baseURL);await expect.poll(()=>other.evaluate(()=>window.catalogHeld)).toBe(true);
   await panel(page);await page.locator('#project-new').click();await expect(page.locator('#page-count')).toHaveText('0');await expect(page.locator('#file-input')).toBeEnabled();await panel(page);await page.locator('#project-name').fill('保留的工作區');await page.locator('#project-rename').click();await expect(page.locator('#project-current')).toContainText('保留的工作區');
