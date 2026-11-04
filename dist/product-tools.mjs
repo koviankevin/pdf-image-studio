@@ -1,5 +1,5 @@
-import {PRODUCT_VERSION,RELEASE_DATE,RELEASE_CHANNEL,diagnosticSnapshot,backupState,readableBytes,readableDate,issueCodes,validateReleaseInfo} from './product-core.mjs?v=20261028-hub5';
-import {release} from './release-info.mjs?v=20261028-hub5';
+import {PRODUCT_VERSION,RELEASE_DATE,RELEASE_CHANNEL,diagnosticSnapshot,backupState,readableBytes,readableDate,issueCodes,validateReleaseInfo} from './product-core.mjs?v=20261104-tabs';
+import {release} from './release-info.mjs?v=20261104-tabs';
 
 let installed;
 export function installProductShell(){

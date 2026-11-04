@@ -1,0 +1,32 @@
+.document-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 4%;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.document-tab-list { display: flex; flex: 1; gap: 6px; min-width: 0; overflow: auto; padding: 4px; }
+.document-tab { display: flex; flex: none; max-width: 250px; border: 1px solid var(--line); border-radius: 9px; }
+.document-tab:has([aria-pressed="true"]) { border-color: var(--blue); }
+.document-tab button { border: 0; background: transparent; color: var(--ink); padding: 8px 10px; }
+.document-tab button[aria-pressed="true"] { color: var(--blue); }
+.document-tab-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.document-tabs > .field-hint { flex-basis: 100%; margin: 0; }
+.document-tabs > .field-hint:empty { display: none; }
+.document-frame { display: block; flex: 1; width: 100%; min-height: 0; border: 0; }
+body.document-frame-active { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; padding-bottom: 0; }
+.document-frame-active > :is(#quick-actions, #toast),
+.document-frame-active > .topbar .product-nav,
+.document-frame-active > .product-skip-link,
+.document-embedded .intro,
+.document-embedded .topbar > :is(.brand, .privacy) { display: none; }
+.document-embedded .topbar { min-height: 0; padding: 8px 4%; justify-content: flex-end; }
+.document-embedded main { padding-top: 20px; }
+.page-clipboard { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0; }
+.page-clipboard .field-hint { margin: 0; }
+@media (max-width: 640px) {
+  .document-tab-list { flex-basis: 100%; }
+  .document-tab { max-width: 195px; }
+}

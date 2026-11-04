@@ -1,5 +1,5 @@
-export const PRODUCT_VERSION='1.0.0';
-export const RELEASE_DATE='2026-10-30';
+export const PRODUCT_VERSION='1.1.0';
+export const RELEASE_DATE='2026-11-04';
 export const RELEASE_CHANNEL='正式版';
 export const issueCodes=new Set(['APP_RUNTIME','ASYNC_TASK','OPERATION_FAILED','FILE_IMPORT','PDF_EXPORT','IMAGE_EXPORT','STORAGE','BACKUP','DEMO','UPDATE']);
 export function validateReleaseInfo(value){

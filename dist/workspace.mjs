@@ -1,6 +1,6 @@
 import {installToolHub} from './tool-hub.mjs?v=20261028-hub5';
 import {pdfCanvasContext} from './pdf-canvas.mjs?v=20261028-hub5';
-import {installProductShell} from './product-tools.mjs?v=20261028-hub5';
+import {installProductShell} from './product-tools.mjs?v=20261104-tabs';
 import {installTasks} from './task-tools.mjs?v=20261028-hub5';
 import {installCompare} from './compare-tools.mjs?v=20261028-hub5';
 import {installTemplates} from './template-tools.mjs?v=20261028-hub5';
@@ -17,8 +17,9 @@ import {installImposition} from './imposition-tools.mjs?v=20261028-hub5';
 import {installWorkflow} from './workflow-tools.mjs?v=20261028-hub5';
 import {installPdfProof} from './pdf-proof.mjs?v=20261028-hub5';
 import {installFreeLayout} from './free-layout-tools.mjs?v=20261028-hub5';
-import {installAutosave} from './autosave-tools.mjs?v=20261028-hub5';
-import {installProjects} from './project-tools.mjs?v=20261028-hub5';
+import {installAutosave} from './autosave-tools.mjs?v=20261104-tabs';
+import {installProjects} from './project-tools.mjs?v=20261104-tabs';
+import {embeddedDocument,installDocumentTabs} from './document-tabs.mjs?v=20261104-tabs';
 import {installDocumentSearch} from './document-search.mjs?v=20261028-hub5';
 import {installPageOperations} from './page-operations.mjs?v=20261028-hub5';
 import {installShortcuts} from './keyboard-shortcuts.mjs?v=20261028-hub5';
@@ -26,6 +27,9 @@ import {validateFreeLayout} from './free-layout-core.mjs?v=20261028-hub5';
 
 pdfjs.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdfjs/pdf.worker.mjs',import.meta.url).href;
 const $=id=>document.getElementById(id);
+const embedded=embeddedDocument();
+if(embedded)document.body.classList.add('document-embedded');
+let documentTabs;
 let pages=[],sources=new Map(),selected=new Set(),history=[],future=[],results=[],busy=false,stopping=false,renderTask=null,passwordResolve=null,dragId=null,serial=0,toastTimer;
 const thumbnailUrls=new Set();
 let pageTools,annotationTools,ocrTools,impositionTools,workflowTools,proofTools,freeLayoutTools,autosaveTools,projectTools,searchTools,operationTools,compareTools,templateTools,taskTools,hubTools;
@@ -47,6 +51,7 @@ function updateControls(){
   $('delete-selected').disabled=$('move-selected').disabled=busy||!chosen().length;
   $('page-count').textContent=String(pages.length);$('selection-summary').textContent=pages.length?`${sources.size} 份來源 · 共 ${pages.length} 頁 · 已選取 ${chosen().length} 頁`:'加入 PDF 後，可拖曳頁面調整順序。';
   $('move-position').max=String(Math.max(1,pages.length-chosen().length+1));$('empty').hidden=pages.length>0;$('editor-controls').hidden=!pages.length;
+  documentTabs?.refresh();
   $('rotate-selected').disabled=busy||!chosen().length;$('image-import-fields').disabled=busy;pageTools?.refresh();ocrTools?.refresh();impositionTools?.refresh();workflowTools?.refresh();freeLayoutTools?.refresh();autosaveTools?.changed();projectTools?.refresh();searchTools?.refresh();operationTools?.refresh();compareTools?.refresh();templateTools?.refresh();taskTools?.refresh();productTools.refresh();hubTools?.refresh();
 }
 function clearResults(){for(const result of results){URL.revokeObjectURL(result.url);URL.revokeObjectURL(result.thumbnail);}results=[];$('gallery').replaceChildren();$('image-results').hidden=true;$('result-count').textContent='0';pageTools?.invalidateEstimate();}
@@ -182,7 +187,11 @@ $('undo').onclick=undo;$('redo').onclick=redo;
 function duplicatePages(){if(busy||!chosen().length)return;if(pages.length+chosen().length>MAX_PAGES){status('工作區最多 500 頁。',true);return;}snapshot();const copies=[];pages=pages.flatMap(page=>{if(!selected.has(page.id))return[page];const copy={...structuredClone(page),id:crypto.randomUUID()};copies.push(copy.id);return[page,copy];});selected=new Set(copies);changed();status(`已複製 ${copies.length} 頁，可復原。`);}
 
 $('reset').onclick=async()=>{if(busy)return;setBusy(true);freeLayoutTools?.clear();clearResults();for(const url of thumbnailUrls)URL.revokeObjectURL(url);thumbnailUrls.clear();await Promise.all([...sourceDisposals,...[...sources.values()].map(s=>s.task.destroy().catch(()=>{}))]);await Promise.all([...annotationTasks].map(t=>t.destroy().catch(()=>{})));annotationTasks.clear();annotationCache=new Map();pages=[];selected.clear();sources.clear();history=[];future=[];serial=0;$('pages').value='';drawSources();drawPages();workflowTools?.clear();const cleared=await autosaveTools?.clear();status(cleared===false?'已清空畫面，但本機草稿尚未刪除，請在自動儲存區重試。':'已清空工作區與本機草稿。',cleared===false);setBusy(false);};
-function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
+function download(blob,name){
+  // WebKit may treat an iframe's blob link as frame navigation instead of a download.
+  if(embedded){embedded.host.download(blob,name);return;}
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
 $('export-pdf').onclick=async()=>{if(busy||!chosen().length)return;setBusy(true);status('正在合併選取的頁面…');try{await new Promise(resolve=>setTimeout(resolve,30));const records=[...chosen()],data=await assemblePdf(records,sources,filename());download(new Blob([data],{type:'application/pdf'}),`${filename()}.pdf`);workflowTools?.markExported(records);status(`已輸出 ${chosen().length} 頁的新 PDF，請查看瀏覽器的下載項目。`);}catch(error){status(`PDF 輸出失敗：${error.message}。工作區已保留，可重試。`,true);}finally{setBusy(false);}};
 
 function showImage(url,title){$('preview-image').src=url;$('preview-title').textContent=title;if(!$('preview-dialog').open)$('preview-dialog').showModal();}
@@ -209,7 +218,7 @@ impositionTools=installImposition(sharedApi);
 pageTools=installPageTools(sharedApi);
 proofTools=installPdfProof(sharedApi);freeLayoutTools=installFreeLayout(sharedApi);workflowTools=installWorkflow(sharedApi);operationTools=installPageOperations(sharedApi);searchTools=installDocumentSearch(sharedApi);installShortcuts({...sharedApi,annotations:annotationTools,layout:freeLayoutTools,search:searchTools});
 compareTools=installCompare(sharedApi);templateTools=installTemplates(sharedApi);
-setBusy(true);projectTools=await installProjects(sharedApi);
+setBusy(true);projectTools=await installProjects({...sharedApi,embeddedDocument:embedded,documentTabs:()=>documentTabs});
 taskTools=installTasks({...sharedApi,openCrop:record=>pageTools.openEditor(record,pages.indexOf(record))});
 
 const restoredAssetUrls=new Map();
@@ -220,12 +229,90 @@ function captureWorkspace(){
     sources:retained.map(s=>({id:s.id,key:s.storageKey,name:s.name,size:s.size,count:s.count,ordinal:s.ordinal})),layout,
     pageOptions:operationTools.capture(),editor:annotationTools.captureDraft()||pageTools.captureDraft()||ocrTools.captureDraft(),receipts:workflowTools.captureReceipts()}};
 }
-async function serializeSource(source){
+async function serializeSource(source,indices=Array.from({length:source.count},(_,i)=>i)){
   // Copy to a fresh PDF to persist unlocked content without any encryption
   // dictionary or original password from the input wrapper.
-  const document=await PDFDocument.create();const copied=await document.copyPages(source.doc,Array.from({length:source.count},(_,i)=>i));
+  const document=await PDFDocument.create();const copied=await document.copyPages(source.doc,indices);
   for(const page of copied)document.addPage(page);return new Blob([await document.save()],{type:'application/pdf'});
 }
+async function readStoredSource(saved,blob,loaded){
+  const data=new Uint8Array(await blob.arrayBuffer());
+  const task=pdfjs.getDocument({data:data.slice(),cMapUrl:new URL('./vendor/pdfjs/cmaps/',import.meta.url).href,cMapPacked:true,standardFontDataUrl:new URL('./vendor/pdfjs/standard_fonts/',import.meta.url).href,wasmUrl:new URL('./vendor/pdfjs/wasm/',import.meta.url).href,isEvalSupported:false});
+  // Saved and copied PDFs are already unlocked.
+  task.onPassword=()=>void task.destroy();
+  const source={...saved,task};
+  loaded.set(saved.id,source);
+  source.pdf=await task.promise;
+  source.doc=await PDFDocument.load(data,{updateMetadata:false});
+  if(source.pdf.numPages!==saved.count||source.doc.getPageCount()!==saved.count)throw Error('來源文件頁數不一致。');
+  source.ordinal=Number.isInteger(saved.ordinal)&&saved.ordinal>0?saved.ordinal:loaded.size;
+  source.size=Math.max(saved.size||0,data.length);
+  source.color=['#2955df','#0b887c','#a04cab','#bd6b15'][(source.ordinal-1)%4];
+}
+
+async function copyDocumentPages(){
+  const records=chosen();
+  setBusy(true);
+  try{
+    const bySource=new Map();
+    for(const record of records){
+      if(!bySource.has(record.sourceId))bySource.set(record.sourceId,new Map());
+      const indices=bySource.get(record.sourceId);
+      if(!indices.has(record.index))indices.set(record.index,indices.size);
+    }
+    const documents=new Map();
+    for(const [id,indices] of bySource){
+      const source=sources.get(id);
+      documents.set(id,{name:source.name,count:indices.size,blob:await serializeSource(source,[...indices.keys()])});
+    }
+    const copied=await Promise.all(records.map(async record=>{
+      const response=await fetch(record.thumbnail);
+      if(!response.ok)throw Error('縮圖無法讀取。');
+      return {...structuredClone(record),index:bySource.get(record.sourceId).get(record.index),thumbnail:await response.blob()};
+    }));
+    return {documents,pages:copied};
+  }finally{setBusy(false);}
+}
+
+async function pasteDocumentPages(payload){
+  if(busy||!payload)return;
+  if(pages.length+payload.pages.length>MAX_PAGES){status('貼上後會超過工作區 500 頁上限。',true);return;}
+  const total=[...sources.values()].reduce((sum,source)=>sum+source.size,0);
+  const extra=[...payload.documents.values()].reduce((sum,source)=>sum+source.blob.size,0);
+  if(total+extra>MAX_INPUT){status('貼上後會超過工作區來源 150 MB 上限。',true);return;}
+  const last=chosen().at(-1),position=last?pages.indexOf(last)+1:pages.length;
+  const loaded=new Map(),ids=new Map(),urls=[];
+  setBusy(true);
+  let copies;
+  try{
+    for(const [key,{name,count,blob}] of payload.documents){
+      const ordinal=serial+ids.size+1,id=`s${ordinal}`;
+      ids.set(key,id);
+      await readStoredSource({id,name,count,ordinal},blob,loaded);
+    }
+    copies=payload.pages.map(record=>{
+      const thumbnail=URL.createObjectURL(record.thumbnail);
+      urls.push(thumbnail);
+      return {...structuredClone(record),id:crypto.randomUUID(),sourceId:ids.get(record.sourceId),thumbnail};
+    });
+  }catch(error){
+    for(const url of urls)URL.revokeObjectURL(url);
+    await Promise.all([...loaded.values()].map(source=>source.task.destroy().catch(()=>{})));
+    status(`貼上失敗：${error.message}`,true);
+  }
+  try{
+    if(!copies)return;
+    snapshot();
+    for(const [id,source] of loaded)sources.set(id,source);
+    for(const url of urls)thumbnailUrls.add(url);
+    serial+=loaded.size;
+    pages.splice(position,0,...copies);
+    selected=new Set(copies.map(page=>page.id));
+    changed();
+    status(`已貼上 ${copies.length} 頁，可復原。下載整份文件前，可按「全選」。`);
+  }finally{setBusy(false);}
+}
+
 async function restoreWorkspace(project,documents,assets){
   if(project.layout.items.length)validateFreeLayout(project.layout);
   const previous={pages,sources,selected,history,future,serial};
@@ -233,18 +320,7 @@ async function restoreWorkspace(project,documents,assets){
   const asset=(key,scope='')=>{const cacheKey=scope+key;if(!urls.has(cacheKey)){if(!assets.get(key))throw Error('草稿縮圖遺失。');const url=URL.createObjectURL(assets.get(key));urls.set(cacheKey,url);restoredAssetUrls.set(url,key);}return urls.get(cacheKey);};
   const record=page=>{const thumbnail=asset(page.thumbnail);thumbnailUrls.add(thumbnail);return {...page,thumbnail};};
   try{
-    for(const saved of project.sources){
-      const data=new Uint8Array(await documents.get(saved.key).arrayBuffer());
-      const task=pdfjs.getDocument({data:data.slice(),cMapUrl:new URL('./vendor/pdfjs/cmaps/',import.meta.url).href,cMapPacked:true,standardFontDataUrl:new URL('./vendor/pdfjs/standard_fonts/',import.meta.url).href,wasmUrl:new URL('./vendor/pdfjs/wasm/',import.meta.url).href,isEvalSupported:false});
-      // Saved sources are already unlocked. A corrupt/encrypted draft must fail,
-      // rather than opening a password prompt while startup controls are locked.
-      task.onPassword=()=>void task.destroy();
-      const source={...saved,storageKey:saved.key,task};loaded.set(saved.id,source);
-      source.pdf=await task.promise;source.doc=await PDFDocument.load(data,{updateMetadata:false});
-      if(source.pdf.numPages!==saved.count||source.doc.getPageCount()!==saved.count)throw Error('草稿文件頁數不一致。');
-      source.ordinal=Number.isInteger(saved.ordinal)&&saved.ordinal>0?saved.ordinal:loaded.size;
-      source.size=Math.max(saved.size||0,data.length);source.color=['#2955df','#0b887c','#a04cab','#bd6b15'][(source.ordinal-1)%4];
-    }
+    for(const saved of project.sources)await readStoredSource({...saved,storageKey:saved.key},documents.get(saved.key),loaded);
     const restoredPages=project.pages.map(record);
     sources=loaded;pages=restoredPages;selected=new Set(project.selected.filter(id=>pages.some(p=>p.id===id)));serial=Math.max(0,...[...sources.values()].map(s=>s.ordinal));history=[];future=[];
     freeLayoutTools.restore(project.layout,record,key=>asset(key,'preview:'),key=>assets.get(key)?.size||0);operationTools.restore(project.pageOptions);$('output-name').value=project.name;workflowTools.restoreReceipts(project.receipts);adopted=true;
@@ -261,7 +337,32 @@ function canCaptureWorkspace(){
   for(const [dialog,control]of [['mark-dialog','mark-fields'],['crop-dialog','crop-controls'],['free-dialog','free-controls'],['ocr-dialog','ocr-save']])if($(dialog)?.open)return !$(control).disabled;
   return false;
 }
-autosaveTools=installAutosave({$,databaseName:projectTools.databaseName,isWorkspaceValid:()=>projectTools.verifyActive(),onWorkspaceMissing:()=>projectTools.reloadCurrent(),capture:captureWorkspace,canCapture:canCaptureWorkspace,serializeSource,restore:restoreWorkspace,restoredAssets:()=>restoredAssetUrls});
+autosaveTools=installAutosave({$,databaseName:projectTools.databaseName,initialEnabled:embedded?.autosaveEnabled,isWorkspaceValid:()=>projectTools.verifyActive(),onWorkspaceMissing:()=>projectTools.reloadCurrent(),capture:captureWorkspace,canCapture:canCaptureWorkspace,serializeSource,restore:restoreWorkspace,restoredAssets:()=>restoredAssetUrls});
 hubTools=installToolHub(sharedApi);
 productTools.connect(sharedApi);
+documentTabs=installDocumentTabs({
+  $,embedded,id:projectTools.active,canCreate:!!projectTools.create,create:projectTools.create,
+  name:()=>{const name=projectTools.name();return name==='原有工作區'?sources.values().next().value?.name||name:name;},
+  count:()=>chosen().length,isBusy:()=>busy,status,download,
+  autosaveEnabled:()=>autosaveTools.isEnabled(),
+  needsWarning:()=>autosaveTools.needsWarning(workflowTools.hasPending()),
+  copy:copyDocumentPages,paste:pasteDocumentPages,
+  async importFile(file){
+    $('output-name').value=file.name.replace(/\.pdf$/i,'').slice(0,100);
+    await addFiles([file]);
+  },
+  async close(){
+    if(autosaveTools.isEnabled()){
+      if(autosaveTools.needsWarning(workflowTools.hasPending())){
+        setBusy(true);
+        try{await autosaveTools.saveNow(true);}
+        catch(error){setBusy(false);throw error;}
+      }
+    }
+    else if(workflowTools.hasPending()&&!confirm('這份文件有尚未輸出的內容。要關閉分頁嗎？'))return false;
+    autosaveTools.navigate();
+    return true;
+  },
+});
 setBusy(true);await autosaveTools.init();if(!projectTools.isNavigating()&&!document.querySelector('dialog[open]'))setBusy(false);
+documentTabs.ready();
