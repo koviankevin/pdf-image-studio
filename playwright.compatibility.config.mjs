@@ -26,6 +26,7 @@ export default defineConfig(regression, {
     'browser/tool-coverage.spec.mjs',
     'browser/document-tabs.spec.mjs',
     'browser/document-close.spec.mjs',
+    'browser/workspace-ux.spec.mjs',
     'compatibility/*.spec.mjs',
   ],
   // Each test owns its browser context and worker-scoped local server.

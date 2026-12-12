@@ -1,10 +1,22 @@
-import {openDraftStore, validateDraft, validateDraftMetadata, DraftConflict} from './draft-store.mjs?v=20261213-close';
+import {openDraftStore, validateDraft, validateDraftMetadata, DraftConflict} from './draft-store.mjs?v=20261213-workspace';
 
 export function installAutosave(api) {
-  const {$} = api, preference = 'shijian.autosave.enabled';
-  $('source-list').insertAdjacentHTML('afterend', `<section class="autosave-panel" aria-label="本機自動儲存"><label class="remember-output"><input id="autosave-enabled" type="checkbox" checked>自動儲存工作區到這台裝置</label><p id="autosave-status" class="field-hint" role="status" aria-live="polite">正在檢查本機草稿…</p><div class="free-pair"><button id="autosave-now" class="secondary" disabled>立即儲存</button><button id="autosave-delete" class="secondary" disabled>刪除已存草稿</button></div><details class="tool-help"><summary>儲存與隱私說明</summary><p class="field-hint">同一瀏覽器、同一裝置可接續編輯。已解鎖的文件內容也會保存在此裝置，密碼不會保存。刪除或關閉自動儲存會清除目前工作區共用的草稿；清除瀏覽器資料或無痕模式可能無法保留。</p></details></section>`);
-  let enabled = true; try { enabled = localStorage.getItem(preference) !== 'false'; } catch { /* Optional preference only. */ }
-  enabled = api.initialEnabled ?? enabled;
+  const {$} = api, legacy = 'shijian.autosave.enabled', preference = legacy + '.' + api.databaseName;
+  $('source-list').insertAdjacentHTML('afterend', `<section class="autosave-panel" aria-label="本機自動儲存"><label class="remember-output"><input id="autosave-enabled" type="checkbox" checked>自動儲存此工作區到這台裝置</label><p id="autosave-status" class="field-hint" role="status" aria-live="polite">正在檢查本機草稿…</p><div class="free-pair"><button id="autosave-now" class="secondary" disabled>立即儲存</button><button id="autosave-delete" class="secondary" disabled>刪除已存草稿</button></div><details class="tool-help"><summary>儲存與隱私說明</summary><p class="field-hint">同一瀏覽器、同一裝置可接續編輯。已解鎖的文件內容也會保存在此裝置，密碼不會保存。刪除或關閉自動儲存會清除目前工作區共用的草稿；清除瀏覽器資料或無痕模式可能無法保留。</p></details></section>`);
+  let enabled = api.initialEnabled ?? true, storedChoice = null;
+  try {
+    storedChoice = localStorage.getItem(preference);
+    enabled = storedChoice !== null ? storedChoice !== 'false' : api.initialEnabled ?? (localStorage.getItem(legacy) !== 'false');
+  } catch { /* Optional preference only. */ }
+  // A deliberate deletion lasts through tab switches, exports and implicit close.
+  let deletedContent = null;
+  function content(project) {
+    const {receipts, selected, ...document} = project;
+    return JSON.stringify(document);
+  }
+  function stillDeleted(project) {
+    return deletedContent !== null && content(project ?? api.capture().project) === deletedContent;
+  }
   $('autosave-enabled').checked = enabled;
   let store, revision = 0, initializing = true, saving = false, dirty = false, failed = false, conflict = false, timer, generation = 0, last = '', lastRaw = '', hasStored = false, pendingClear = false, paused = false, unavailable = false;
   const unavailableMessage='其他分頁已刪除或更新此工作區的儲存空間。請先下載這裡的 PDF 或專案備份，再重新整理。';
@@ -12,7 +24,7 @@ export function installAutosave(api) {
   let documentSizes = new Map(), assetSizes = new Map();
   const documents = new WeakMap(), assetIds = new Map();
   const say = (message, error = false) => { $('autosave-status').textContent = message; $('autosave-status').classList.toggle('error', error); };
-  function controls() { $('autosave-now').disabled = initializing || saving || !enabled || !store || conflict; $('autosave-delete').disabled = initializing || saving || !store || !hasStored; }
+  function controls() { $('autosave-enabled').disabled = initializing || pendingClear; $('autosave-now').disabled = initializing || pendingClear || saving || !enabled || !store || conflict; $('autosave-delete').disabled = initializing || pendingClear || saving || !store || !hasStored; }
   const setPreference = () => { try { localStorage.setItem(preference, String(enabled)); } catch { /* IndexedDB remains the document store. */ } };
   function asset(url, newAssets, live, complete) {
     if (!assetIds.has(url)) assetIds.set(url, crypto.randomUUID());
@@ -58,6 +70,8 @@ export function installAutosave(api) {
         say(enabled ? '已刪除本機草稿；繼續編輯時會重新儲存。' : '自動儲存已關閉，已移除本機草稿。');
       } else {
         dirty = false; const snapshot = api.capture();
+        if (stillDeleted(snapshot.project)) { say('已刪除本機草稿。再編輯或按「立即儲存」才會重新儲存。'); return; }
+        deletedContent = null;
         // Do not create an empty draft during initial page load.
         if (!snapshot.project.pages.length && !snapshot.project.layout.items.length&&!snapshot.project.layout.created&&(snapshot.project.layout.sheetCount??1)===1) {
           if (hasStored) { revision = await store.write(revision, null); hasStored = false; knownDocuments.clear(); knownAssets.clear(); assetIds.clear(); }
@@ -90,20 +104,34 @@ export function installAutosave(api) {
     }
   }
   function changed() {
-    if (paused || initializing || !enabled || conflict) return;
+    if (paused || initializing || !enabled || conflict || pendingClear) return;
     if (!store) { failed = true; return; }
     dirty = true; failed = false; clearTimeout(timer); say('變更尚在儲存中…'); timer = setTimeout(flush, 450);
   }
-  async function clear() {
+  async function clear(rememberDeletion = false) {
+    deletedContent = rememberDeletion ? content(api.capture().project) : null;
     conflict = false;
-    generation++; pendingClear = true; dirty = false; failed = false; clearTimeout(timer); say('正在刪除本機草稿…');
+    generation++; pendingClear = true; controls(); dirty = false; failed = false; clearTimeout(timer); say('正在刪除本機草稿…');
     // A previous write may finish first; the deletion must be the last write.
     while (saving) await new Promise(resolve => setTimeout(resolve, 15));
     conflict = false; failed = false; dirty = false; clearTimeout(timer); await flush(); return !pendingClear;
   }
-  $('autosave-now').onclick = () => { dirty = true; failed = false; void flush(); };
-  $('autosave-delete').onclick = () => void clear();
-  $('autosave-enabled').onchange = async () => { enabled = $('autosave-enabled').checked; setPreference(); if (!enabled) await clear(); else { changed(); controls(); } };
+  $('autosave-now').onclick = () => { deletedContent = null; dirty = true; failed = false; void flush(); };
+  const confirmRemoval = action => confirm(action + '工作區「' + api.workspaceName() + '」的本機草稿？\n畫面內容會保留。關閉文件不會存回已刪除的草稿。若在其他分頁開啟相同工作區，也會受影響。');
+  $('autosave-delete').onclick = () => {
+    if (confirmRemoval('刪除目前')) void clear(true);
+  };
+  $('autosave-enabled').onchange = async () => {
+    if (!$('autosave-enabled').checked && !confirmRemoval('關閉自動儲存並刪除目前')) {
+      $('autosave-enabled').checked = enabled;
+      return;
+    }
+    enabled = $('autosave-enabled').checked;
+    setPreference();
+    if (!enabled) await clear();
+    else { changed(); controls(); }
+  };
+  controls();
   // Passwords and transient output/proof controls never enter the snapshot.
   for (const type of ['input', 'change', 'click', 'pointerup', 'keyup']) document.addEventListener(type, event => {
     if (event.target.closest('.task-panel,#password-dialog,.autosave-panel,.project-panel,.document-search,#proof-dialog,#preview-dialog,#product-dialog,.product-nav,.product-empty-actions')) return;
@@ -117,6 +145,7 @@ export function installAutosave(api) {
     async saveNow(force = false) {
       if (!enabled || !store || conflict) throw Error('請先啟用自動儲存並排除草稿錯誤，再切換工作區。');
       while(saving) await new Promise(resolve=>setTimeout(resolve,15));
+      if (!force) deletedContent = null;
       dirty=true;failed=false;await flush(force);
       if(failed||dirty||pendingClear)throw Error('最新變更尚未儲存，請先下載專案備份，或在自動儲存區重試。');
     },
@@ -132,7 +161,7 @@ export function installAutosave(api) {
       if (pendingClear && store) return true;
       if (!enabled || !store) return fallback;
       if (failed || conflict || saving || !api.canCapture()) return true;
-      if (!hasStored) return fallback;
+      if (!hasStored) return stillDeleted() ? false : fallback;
       return JSON.stringify(api.capture().project) !== lastRaw;
     },
     async init() {
@@ -141,14 +170,16 @@ export function installAutosave(api) {
         store = await openDraftStore(globalThis.indexedDB, api.databaseName,()=>{unavailable=true;generation++;failed=true;conflict=true;dirty=true;clearTimeout(timer);say(unavailableMessage,true);controls();}); const saved = await store.read(); if(unavailable)throw Error(unavailableMessage); revision = saved.revision; hasStored = !!saved.project;
         // The catalog may change while this tab is opening its document database.
         if(api.isWorkspaceValid&&!await api.isWorkspaceValid()){store.close();store=null;paused=true;api.onWorkspaceMissing();return;}
-        if (!enabled) { if (hasStored) { revision = await store.write(revision, null); hasStored = false; } if(unavailable)throw Error(unavailableMessage); say('自動儲存已關閉。'); return; }
+        // A setting inherited from another workspace must never erase an existing draft.
+        if (!enabled && !hasStored) { say('自動儲存已關閉。'); return; }
+        if (hasStored && storedChoice === null) enabled = $('autosave-enabled').checked = true;
         if (saved.project) {
           validateDraft(saved.project, saved.documents, saved.assets);
           await api.restore(saved.project, saved.documents, saved.assets);if(unavailable)throw Error(unavailableMessage);
           knownDocuments = new Set(saved.documents.keys()); knownAssets = new Set(saved.assets.keys());
           documentSizes = new Map([...saved.documents].map(([key,blob])=>[key,blob.size])); assetSizes = new Map([...saved.assets].map(([key,blob])=>[key,blob.size]));
           for (const [url, key] of api.restoredAssets()) assetIds.set(url, key);
-          last = JSON.stringify(saved.project); lastRaw = JSON.stringify(api.capture().project); say('已還原上次的本機草稿，可繼續編輯。');
+          last = JSON.stringify(saved.project); lastRaw = JSON.stringify(api.capture().project); say(enabled ? '已還原上次的本機草稿，可繼續編輯。' : '已還原本機草稿。自動儲存已關閉，新的編輯請另存備份。');
         } else say('自動儲存已開啟，加入文件後會開始儲存。');
       } catch (error) {
         failed = true; dirty = true;

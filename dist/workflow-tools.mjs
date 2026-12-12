@@ -1,4 +1,4 @@
-import {outputPresets, validSettings, matchingPreset, readPreferences, createExportReceipts} from './workflow-core.mjs?v=20261213-close';
+import {outputPresets, validSettings, matchingPreset, readPreferences, createExportReceipts} from './workflow-core.mjs?v=20261213-workspace';
 
 export function installWorkflow(api) {
   const {$} = api, key = 'shijian.output.v1', receipts = createExportReceipts();
@@ -12,11 +12,42 @@ export function installWorkflow(api) {
     get() { try { return localStorage.getItem(key); } catch { return null; } },
     put(value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* Storage is optional in private/restricted browsing. */ } },
   };
-  let applying = false;
+  let applying = false, originalEdge = null, changingCap = false;
+  function showCap() {
+    const edge = Number($('max-edge').value);
+    $('image-cap').hidden = !(edge > 0);
+    $('image-cap-text').textContent = (originalEdge === null ? '長邊上限 ' : '本次重試上限 ') + edge.toLocaleString('zh-TW') + ' px';
+  }
+  function changeEdge(value) {
+    changingCap = true;
+    try {
+      $('max-edge').value = value;
+      for (const type of ['input','change']) $('max-edge').dispatchEvent(new Event(type,{bubbles:true}));
+    } finally { changingCap = false; }
+    showCap();
+  }
+  function temporaryCap() {
+    originalEdge ??= $('max-edge').value;
+    changeEdge('4096');
+  }
+  function restoreCap() {
+    if (originalEdge === null) return;
+    const previous = originalEdge;
+    originalEdge = null;
+    changeEdge(previous);
+  }
+  $('remove-image-cap').onclick = () => {
+    originalEdge = null; changeEdge('0'); savePreferences();
+  };
+  $('max-edge').addEventListener('input', () => {
+    if (!changingCap) originalEdge = null;
+    showCap();
+  });
   function updatePreset() { $('output-preset').value = matchingPreset(settings()); }
   function savePreferences() {
-    if (applying) return;
+    if (applying || changingCap) return;
     const value = settings(); updatePreset();
+    if (originalEdge !== null) value.maxEdge = Number(originalEdge);
     if (!$('remember-output').checked) storage.put({version: 1, remember: false});
     else if (validSettings(value)) storage.put({version: 1, remember: true, settings: value});
   }
@@ -31,9 +62,11 @@ export function installWorkflow(api) {
   if (remembered) { $('remember-output').checked = remembered.remember; if (remembered.settings) apply(remembered.settings); }
   $('output-preset').onchange = () => { const preset = outputPresets[$('output-preset').value]; if (preset) { apply(preset); savePreferences(); api.toast(`已套用「${preset.label}」。`); } };
   for (const id of fields) { $(id).addEventListener('input', savePreferences); $(id).addEventListener('change', savePreferences); }
-  $('remember-output').onchange = savePreferences; updatePreset();
+  $('remember-output').onchange = savePreferences; updatePreset(); showCap();
   const pending = () => receipts.pending(api.getPages()) || api.hasLayoutDraft() || api.hasEditorDraft();
-  window.addEventListener('beforeunload', event => { if (api.needsLeaveWarning?.(pending()) ?? pending()) { event.preventDefault(); event.returnValue = ''; } });
+  // The tab host already checks every embedded workspace. A second prompt
+  // for the same navigation is blocked by WebKit.
+  if (!api.embeddedDocument) window.addEventListener('beforeunload', event => { if (api.needsLeaveWarning?.(pending()) ?? pending()) { event.preventDefault(); event.returnValue = ''; } });
   function refresh() {
     const total = api.getPages().length, count = api.chosen().length, disabled = api.isBusy() || !count;
     $('quick-actions').hidden = !total; document.body.classList.toggle('has-quick-actions', total > 0);
@@ -50,9 +83,9 @@ export function installWorkflow(api) {
     if (height) document.body.style.setProperty('--quick-actions-height', `${height}px`);
   }).observe($('quick-actions'));
   return {
-    refresh, savePreferences, hasPending: pending,
+    refresh, savePreferences, temporaryCap, restoreCap, hasPending: pending,
     captureReceipts:()=>{const live=new Set(api.getPages().map(page=>page.id));return receipts.capture().filter(([id])=>live.has(id));},restoreReceipts(value){receipts.restore(value);refresh();},
     markExported(records) { receipts.mark(records, api.getPages()); refresh(); },
-    clear() { receipts.clear(); refresh(); },
+    clear() { restoreCap(); receipts.clear(); refresh(); },
   };
 }

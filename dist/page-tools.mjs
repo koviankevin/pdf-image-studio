@@ -1,6 +1,6 @@
-import {imageOutputPlan} from './image-sizing.mjs?v=20261213-close';
-import {cropTargets,batchCropEdits} from './batch-crop.mjs?v=20261213-close';
-import {parseSplitRanges,assemblePdf,viewportCrop,selectionToCrop} from './editor-core.mjs?v=20261213-close';
+import {imageOutputPlan} from './image-sizing.mjs?v=20261213-workspace';
+import {cropTargets,batchCropEdits} from './batch-crop.mjs?v=20261213-workspace';
+import {parseSplitRanges,assemblePdf,viewportCrop,selectionToCrop} from './editor-core.mjs?v=20261213-workspace';
 import {zipSync} from './vendor/fflate/fflate.mjs';
 
 export function installPageTools(api){
@@ -44,7 +44,7 @@ export function installPageTools(api){
   }
   function syncOutputFields(){for(const [local,main] of [['crop-dpi','dpi'],['crop-max-edge','max-edge']])$(local).value=$(main).value;outputPlan();}
   for(const [local,main]of [['crop-dpi','dpi'],['crop-max-edge','max-edge']])$(local).addEventListener('input',()=>{if(working)return;$(main).value=$(local).value;for(const type of ['input','change'])$(main).dispatchEvent(new Event(type,{bubbles:true}));outputPlan();});
-  $('crop-safe-size').onclick=()=>{if(working)return;$('crop-max-edge').value='4096';$('crop-max-edge').dispatchEvent(new Event('input',{bubbles:true}));editorStatus('已設定 4,096 px 長邊上限；實際尺寸與 DPI 如上，可重新複製或下載。');};
+  $('crop-safe-size').onclick=()=>{if(working)return;api.temporaryCap();syncOutputFields();editorStatus('本次重試已設定 4,096 px 長邊上限；實際尺寸與 DPI 如上，可重新複製或下載。');};
   function readFields(){const selection={x:Number($('crop-x').value)/100,y:Number($('crop-y').value)/100,width:Number($('crop-width').value)/100,height:Number($('crop-height').value)/100};selectionToCrop(editor.viewport,selection);return selection;}
   function showSelection(selection){const {x,y,width,height}=selection;selectionBox.hidden=false;Object.assign(selectionBox.style,{left:`${x*100}%`,top:`${y*100}%`,width:`${width*100}%`,height:`${height*100}%`});}
   function writeFields(selection){const left=Math.round(selection.x*10000),top=Math.round(selection.y*10000),right=Math.min(10000,Math.round((selection.x+selection.width)*10000)),bottom=Math.min(10000,Math.round((selection.y+selection.height)*10000));const rounded={x:left/100,y:top/100,width:(right-left)/100,height:(bottom-top)/100};for(const [key,id] of [['x','crop-x'],['y','crop-y'],['width','crop-width'],['height','crop-height']])$(id).value=String(rounded[key]);showSelection(readFields());outputPlan();}

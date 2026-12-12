@@ -1,3 +1,4 @@
+import {confirmWorkspace} from '../support/workspace-confirm.mjs';
 import {test, expect} from './fixtures.mjs';
 import {createFixtures} from '../support/pdfs.mjs';
 import {PDFDocument} from '../../dist/vendor/pdf-lib/pdf-lib.mjs';
@@ -45,7 +46,7 @@ test('successful import releases sources excluded from current pages and undo, w
     await expect.poll(() => workers(page)).toBe(1);
     if(i<4)await page.locator('#delete-selected').click();
   }
-  await page.locator('#reset').click();
+  await confirmWorkspace(page,'#reset');
   await expect(page.locator('#page-count')).toHaveText('0');
   await expect.poll(() => workers(page)).toBe(0);
 });

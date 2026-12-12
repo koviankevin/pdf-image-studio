@@ -1,3 +1,4 @@
+import {confirmWorkspace} from '../support/workspace-confirm.mjs';
 import {test, expect,expectControlEnabled} from './fixtures.mjs';
 import {createFixtures} from '../support/pdfs.mjs';
 import {downloadBytes, inspectPdf} from '../support/ocr-pdf.mjs';
@@ -53,7 +54,7 @@ test('fixed actions, exact PDF proof and export receipts handle partial output a
   const shown = page.waitForEvent('dialog'); const click = page.locator('.brand').click({noWaitAfter: true});
   const dialog = await shown; expect(dialog.type()).toBe('beforeunload'); await dialog.dismiss(); await click;
   await expect(page.locator('#page-count')).toHaveText('2');
-  await page.locator('#reset').click(); await expect(page.locator('#quick-actions')).toBeHidden(); expect(await pending(page)).toBe(false);
+  await confirmWorkspace(page,'#reset'); await expect(page.locator('#quick-actions')).toBeHidden(); expect(await pending(page)).toBe(false);
 });
 
 for (const width of [1440, 390]) test(`free A4 at ${width}px preserves edits, title, layout and searchable vectors`,
@@ -91,7 +92,7 @@ for (const width of [1440, 390]) test(`free A4 at ${width}px preserves edits, ti
     await page.locator('#free-orientation').selectOption('landscape'); expect(await pending(page)).toBe(true);
     expect(await page.locator('#free-dialog').evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true);
     await page.screenshot({path: testInfo.outputPath('free-a4.png')});
-    await page.locator('#free-close').click(); await page.locator('#reset').click();
+    await page.locator('#free-close').click(); await confirmWorkspace(page,'#reset');
     await expect(page.locator('#free-layout')).toBeDisabled();
   });
 

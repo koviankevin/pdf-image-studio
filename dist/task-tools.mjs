@@ -1,8 +1,8 @@
 const tasks = {
-  capture: ['PDF 轉圖片', '加入 PDF → 選清晰度 → 產生圖片。每張都能複製或下載；只要局部時可點頁面框選。'],
+  capture: ['PDF 轉圖片', '加入 PDF，選擇清晰度後產生圖片，再複製或下載。'],
   edit: ['修改文字', '勾選一頁 → 原文編輯；掃描頁用文字替換。編輯完成後儲存此頁，再預覽輸出。'],
 
-  organize: ['合併整理', '加入多份文件 → 勾選、拖曳調整頁序 → 預覽並下載新 PDF。'],
+  organize: ['合併整理', '在下方一起加入要合併的檔案，再拖曳排序。上方分開開啟的分頁不會一起輸出。'],
   layout: ['排成 A4', '勾選需要的頁面 → 選固定拼版或自由排版 → 預覽並下載 A4 PDF。'],
   text: ['辨識文字', '勾選需要的頁面 → 執行 OCR → 對照原稿校對，再複製文字或下載 PDF。'],
   all: ['全部工具', '顯示所有工具；也可切換任務，只留下相關設定。'],
@@ -23,20 +23,70 @@ export function installTasks(api) {
     const button = document.createElement('button'); button.type = 'button'; button.className = 'secondary'; button.dataset.task = id; button.textContent = name;
     button.onclick = () => apply(id); $('task-options').append(button);
   }
+  const image = $('image-output'), advanced = image.querySelector('.image-advanced');
+  const dropTitle = $('dropzone').querySelector('strong'), defaultTitle = dropTitle.textContent;
+  const start = $('task-start'), pdf = $('pdf-output'), a4 = $('a4-output');
+  const output = $('export-pdf'), originalOutput = output.textContent;
+  const advancedSlot = document.createComment('image options');
+  advanced.before(advancedSlot);
+  const slot = document.createComment('image output');
+  image.before(slot);
+  start.insertAdjacentHTML('beforebegin','<button id="task-impose" class="primary" hidden>多頁拼成一張 A4</button>');
+  $('task-impose').onclick = () => $('impose-pdf').click();
+  $('convert').insertAdjacentHTML('beforebegin','<div id="image-scope"><span></span><button class="secondary" type="button">選擇頁面</button></div>');
+  $('image-scope').querySelector('button').onclick = () => {
+    $('editor-controls').scrollIntoView({block:'start'});
+    $('pages').focus({preventScroll:true});
+  };
+  function arrange(previous) {
+    const capture = task === 'capture', layout = task === 'layout';
+    if (capture) {
+      $('dropzone').after(image);
+      image.append(start,advanced);
+      $('page-grid').before($('image-results'));
+      if (previous === 'all') advanced.open = false;
+    } else {
+      advancedSlot.after(advanced);
+      slot.after(image);
+      $('task-impose').after(start);
+      $('page-grid').after($('image-results'));
+    }
+    if (layout) pdf.before(a4);
+    else pdf.after(a4);
+    $('task-impose').hidden = !layout;
+    output.textContent = layout ? '下載原頁序 PDF（不拼版）' : originalOutput;
+    $('preview-pdf').textContent = layout ? '預覽原頁序（不拼版）' : '預覽輸出 PDF';
+    output.classList.toggle('primary', !layout);
+    output.classList.toggle('secondary', layout);
+    $('impose-pdf').classList.toggle('primary',layout);
+    $('impose-pdf').classList.toggle('copy',!layout);
+    dropTitle.textContent = task === 'organize' ? '一起加入要合併的 PDF 或圖片' : defaultTitle;
+  }
   function canStart() { return !api.isBusy() && (task === 'layout' ? !$('free-layout').disabled : api.chosen().length > 0); }
   function refresh() {
     for (const button of $('task-options').children) button.disabled = api.isBusy();
-    $('task-start').disabled = !canStart();
+    start.disabled = !canStart();
+    const selected = api.chosen(), total = api.getPages().length;
+    $('task-impose').disabled = api.isBusy() || !selected.length;
+    $('image-scope').hidden = !total || task !== 'capture';
+    $('image-scope').querySelector('span').textContent = '已選 ' + selected.length + ' / ' + total + ' 頁';
+    $('image-scope').querySelector('button').disabled = api.isBusy();
+    if (task === 'organize') {
+      const files = new Set(selected.map(p=>p.sourceId)).size;
+      start.textContent = !files ? '請加入並勾選頁面' : (files > 1 ? '預覽合併結果' : '預覽這份 PDF') + '（' + files + ' 份來源 · ' + selected.length + ' 頁）';
+    }
   }
   function apply(value) {
+    const previous = task;
     task = Object.hasOwn(tasks, value) ? value : 'capture';
     document.body.dataset.workflow = task;
+    arrange(previous);
     if (task === 'all') document.querySelector('#image-output .image-advanced').open = true;
     for (const el of elements) el.classList.toggle('task-hidden', task !== 'all' && !el.dataset.tasks.split(' ').includes(task));
     for (const button of $('task-options').children) button.setAttribute('aria-pressed', String(button.dataset.task === task));
     $('task-hint').textContent = tasks[task][1];
     $('task-start').hidden = task === 'all';
-    $('task-start').textContent = {edit:'編輯第一個勾選頁的原文',capture:'框選第一個勾選頁', organize:'預覽合併結果', layout:'開啟 A4 自由排版', text:'辨識勾選頁的文字'}[task] || '';
+    $('task-start').textContent = {edit:'編輯第一個勾選頁的原文',capture:'框選局部圖片（首個勾選頁）', organize:'預覽合併結果', layout:'開啟 A4 自由排版', text:'辨識勾選頁的文字'}[task] || '';
     if (task === 'text') document.querySelector('.ocr-settings').open = true;
     try {localStorage.setItem(key, task);} catch { /* UI preference is optional. */ }
     refresh();api.refreshToolHub?.();

@@ -1,3 +1,4 @@
+import {confirmWorkspace} from '../support/workspace-confirm.mjs';
 import {test,expect,expectControlEnabled} from './fixtures.mjs';
 import {PDFDocument} from '../../dist/vendor/pdf-lib/pdf-lib.mjs';
 import {createFixtures} from '../support/pdfs.mjs';
@@ -47,7 +48,7 @@ test('A4 task resumes unselected restored source-free and blank layouts through 
  await page.reload();await expect(page.locator('#file-input')).toBeEnabled();await expect(page.locator('[data-task="layout"]')).toHaveAttribute('aria-pressed','true');await expect(page.getByRole('checkbox',{name:'選取第 1 頁',exact:true})).not.toBeChecked();await expect(page.locator('#task-start')).toBeEnabled();await page.locator('#task-start').click();await expect(page.locator('#free-sheet [data-item]')).toHaveCount(2);await page.locator('#free-close').click();
  await page.locator('#select-all').click();await page.locator('#delete-selected').click();await expect(page.locator('#page-count')).toHaveText('0');await expect(page.locator('#task-start')).toBeEnabled();await page.locator('#task-start').click();await expect(page.locator('#free-sheet [data-item]')).toHaveCount(2);await page.locator('#free-preview').click();await expect(page.locator('#proof-download')).toBeEnabled();expect(await inspectPdf(page,await downloadBytes(page,page.locator('#proof-download')))).toEqual(before);await page.locator('#proof-close').click();
  await page.locator('#free-clear').click();await expect(page.locator('#free-sheet [data-item]')).toHaveCount(0);await page.locator('#free-close').click();await page.locator('#task-start').click();await expect(page.locator('#free-sheet [data-item]')).toHaveCount(0);await page.locator('#free-preview').click();await expect(page.locator('#proof-download')).toBeEnabled();const blank=await inspectPdf(page,await downloadBytes(page,page.locator('#proof-download')));expect(blank).toHaveLength(1);expect(blank[0].text.trim()).toBe('');await page.locator('#proof-close').click();await page.locator('#free-close').click();
- await page.locator('#reset').click();await expect(page.locator('#file-input')).toBeEnabled();await expect(page.locator('#task-start')).toBeDisabled();
+ await confirmWorkspace(page,'#reset');await expect(page.locator('#file-input')).toBeEnabled();await expect(page.locator('#task-start')).toBeDisabled();
 });
 
 test('image result entry stays disabled after first-page dimension failure and recovers after a valid retry',{tag:'@compatibility'},async({page})=>{

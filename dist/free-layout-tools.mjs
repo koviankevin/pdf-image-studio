@@ -1,6 +1,6 @@
-import {sheetSize, arrangeItems, composeFreePdf, validateFreeLayout, MAX_SHEETS, MAX_LAYOUT_ITEMS, MM} from './free-layout-core.mjs?v=20261213-close';
+import {sheetSize, arrangeItems, composeFreePdf, validateFreeLayout, MAX_SHEETS, MAX_LAYOUT_ITEMS, MM} from './free-layout-core.mjs?v=20261213-workspace';
 
-import {selectionBounds, moveSelection, scaleSelection, alignSelection, distributeSelection, snapSelection} from './layout-selection.mjs?v=20261213-close';
+import {selectionBounds, moveSelection, scaleSelection, alignSelection, distributeSelection, snapSelection} from './layout-selection.mjs?v=20261213-workspace';
 
 export function installFreeLayout(api) {
   const {$} = api, NS = 'http://www.w3.org/2000/svg';

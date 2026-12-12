@@ -1,3 +1,4 @@
+import {confirmWorkspace} from '../support/workspace-confirm.mjs';
 import {test, expect} from './fixtures.mjs';
 import {createFixtures} from '../support/pdfs.mjs';
 
@@ -54,7 +55,7 @@ test('thumbnail lifetime is bounded by current pages and 30 undo/redo states', a
   await page.locator('#file-input').setInputFiles(upload(sources.get('B')));
   await expect(page.locator('#page-count')).toHaveText('5');
   expect(await page.evaluate(()=>liveImages.size)).toBe(5);
-  await page.locator('#reset').click();
+  await confirmWorkspace(page,'#reset');
   await expect(page.locator('#page-count')).toHaveText('0');
   expect(await page.evaluate(()=>liveImages.size)).toBe(0);
 });

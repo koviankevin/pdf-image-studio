@@ -1,3 +1,4 @@
+import {confirmWorkspace} from '../support/workspace-confirm.mjs';
 import {test,expect,expectControlEnabled} from './fixtures.mjs';
 import {createFixtures} from '../support/pdfs.mjs';
 import {PDFDocument,StandardFonts,degrees} from '../../dist/vendor/pdf-lib/pdf-lib.mjs';
@@ -12,7 +13,7 @@ test('blank generation locks the complete operation so reset and another import 
   await ready(page);await load(page);await page.locator('#insert-blank').click();await expect.poll(()=>page.evaluate(()=>window.blankHeld)).toBe(true);
   await expect(page.locator('#reset')).toBeDisabled();await expect(page.locator('#file-input')).toBeDisabled();await expect(page.locator('#insert-blank')).toBeDisabled();
   await page.evaluate(()=>releaseBlank());await expect(page.locator('#page-count')).toHaveText('3');await expect(page.locator('#file-input')).toBeEnabled();
-  await page.locator('#undo').click();await expect(page.locator('#page-count')).toHaveText('2');await page.locator('#redo').click();await expect(page.locator('#page-count')).toHaveText('3');await page.locator('#reset').click();await expect(page.locator('#page-count')).toHaveText('0');await expect(page.locator('#autosave-status')).toContainText(/已刪除|加入文件/);await expect(page.locator('#file-input')).toBeEnabled();
+  await page.locator('#undo').click();await expect(page.locator('#page-count')).toHaveText('2');await page.locator('#redo').click();await expect(page.locator('#page-count')).toHaveText('3');await confirmWorkspace(page,'#reset');await expect(page.locator('#page-count')).toHaveText('0');await expect(page.locator('#autosave-status')).toContainText(/已刪除|加入文件/);await expect(page.locator('#file-input')).toBeEnabled();
 });
 
 for(const stage of ['catalog-read','draft-open'])test(`startup recovers if another tab deletes the project during ${stage}`,{tag:'@compatibility'},async({page,context,baseURL})=>{

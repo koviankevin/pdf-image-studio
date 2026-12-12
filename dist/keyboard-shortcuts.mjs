@@ -3,6 +3,11 @@ export function installShortcuts(api){
   $('undo').title='Ctrl+Z / ⌘Z';
   $('editor-controls').insertAdjacentHTML('beforeend','<p class="field-hint">快捷鍵：Ctrl／⌘ + Z 復原、Shift + Z 或 Ctrl + Y 重做；Delete 移除勾選頁、Ctrl／⌘ + F 搜尋、Ctrl／⌘ + S 儲存。文字欄位保留原生編輯快捷鍵。</p>');
   document.addEventListener('keydown',event=>{
+    if ($('main-content').hidden || event.target.closest('.document-tabs,#document-empty')) {
+      // WebKit can navigate back on Backspace even when a tab button has focus.
+      if (event.key === 'Backspace' && !event.target.closest('input,textarea,[contenteditable]')) event.preventDefault();
+      return;
+    }
     if(event.defaultPrevented||event.isComposing||event.altKey)return;
     const typing=event.target.closest('input,textarea,select,[contenteditable="true"]'),modified=event.ctrlKey||event.metaKey,key=event.key.toLowerCase();
     if(modified&&key==='s'){event.preventDefault();if(!api.isBusy())void api.autosave()?.saveNow().catch(error=>api.toast(error.message));return;}

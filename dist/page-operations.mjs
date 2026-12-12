@@ -1,5 +1,5 @@
 import {PDFDocument} from './vendor/pdf-lib/pdf-lib.mjs';
-import {embedChineseFont,inverse} from './document-model.mjs?v=20261213-close';
+import {embedChineseFont,inverse} from './document-model.mjs?v=20261213-workspace';
 
 export function installPageOperations(api){
   const {$}=api;

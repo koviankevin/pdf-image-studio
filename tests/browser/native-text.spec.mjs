@@ -1,3 +1,4 @@
+import {confirmWorkspace} from '../support/workspace-confirm.mjs';
 import {test,expect,expectControlEnabled} from './fixtures.mjs';
 import {createNativePdf} from '../support/native-pdf.mjs';
 import {downloadBytes,inspectPdf} from '../support/ocr-pdf.mjs';
@@ -30,7 +31,7 @@ test('embedded Chinese original can be selected by pointer after page rotation, 
 
 test('native controls fit 320px and overflow or no supported source never changes the original',async({page})=>{
  await page.setViewportSize({width:320,height:850});await load(page);const before=await inspectPdf(page,await output(page));await edit(page);expect(await page.locator('#mark-dialog').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);await page.locator('#mark-text').fill('超出原文字範圍的內容'.repeat(15));await page.locator('#mark-height').fill('3');await page.locator('#mark-height').blur();await expect(page.locator('#mark-save')).toBeDisabled();await page.locator('#mark-close').click();expect(await inspectPdf(page,await output(page))).toEqual(before);
- await page.locator('#reset').click();await expect(page.locator('#file-input')).toBeEnabled();const {createScanPdf}=await import('../support/scans.mjs');await page.locator('#file-input').setInputFiles({name:'scan.pdf',mimeType:'application/pdf',buffer:await createScanPdf(page,[['Only raster text']])});await expect(page.locator('#file-input')).toBeEnabled();await page.getByRole('button',{name:'標記第 1 頁',exact:true}).click();await expectControlEnabled(page.locator('#mark-fields'));await page.locator('[data-tool="native"]').click();await expect(page.locator('#mark-native-info')).toContainText('沒有可安全編輯');await expect(page.locator('#mark-native-use')).toBeDisabled();await page.locator('#mark-close').click();
+ await confirmWorkspace(page,'#reset');await expect(page.locator('#file-input')).toBeEnabled();const {createScanPdf}=await import('../support/scans.mjs');await page.locator('#file-input').setInputFiles({name:'scan.pdf',mimeType:'application/pdf',buffer:await createScanPdf(page,[['Only raster text']])});await expect(page.locator('#file-input')).toBeEnabled();await page.getByRole('button',{name:'標記第 1 頁',exact:true}).click();await expectControlEnabled(page.locator('#mark-fields'));await page.locator('[data-tool="native"]').click();await expect(page.locator('#mark-native-info')).toContainText('沒有可安全編輯');await expect(page.locator('#mark-native-use')).toBeDisabled();await page.locator('#mark-close').click();
 });
 
 test('a delayed native analysis cannot reopen a closed editor or overwrite later ordinary text',async({page})=>{

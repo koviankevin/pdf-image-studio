@@ -33,3 +33,10 @@ body.document-frame-active { display: flex; flex-direction: column; height: 100d
   .document-tab-list { flex-basis: 100%; }
   .document-tab { max-width: 195px; }
 }
+
+@media (max-width:640px) {
+  .document-tabs { padding:6px 4%; gap:4px; }
+  .document-tab-list { flex-basis:0; }
+  .document-tab { max-width:100%; }
+  #open-document-files { padding:8px; font-size:.8rem; }
+}

@@ -1,3 +1,4 @@
+import {confirmWorkspace} from '../support/workspace-confirm.mjs';
 import {test,expect,expectControlEnabled} from './fixtures.mjs';
 import {createFixtures} from '../support/pdfs.mjs';
 import {downloadBytes,inspectPdf} from '../support/ocr-pdf.mjs';
@@ -22,7 +23,7 @@ test('named workspaces switch independently and retain the original legacy draft
   await rename(page,'會議資料');await load(page,['B']);await saved(page);
   await switchProject(page,'講義');await expect(page.locator('#page-count')).toHaveText('2');expect(await pdf(page)).toEqual(first);
   await switchProject(page,'會議資料');await expect(page.locator('#page-count')).toHaveText('3');
-  await page.locator('#reset').click();await expect(page.locator('#page-count')).toHaveText('0');
+  await confirmWorkspace(page,'#reset');await expect(page.locator('#page-count')).toHaveText('0');
   await switchProject(page,'講義');await expect(page.locator('#page-count')).toHaveText('2');expect(await pdf(page)).toEqual(first);
 });
 
@@ -44,7 +45,7 @@ test('corrupt project import and disabled autosave never replace the current wor
   const invalid=zipSync({'project.json':strToU8(JSON.stringify({format:'shijian-project',version:1,name:'broken',resources:[],project:{}}))});
   await page.locator('#project-file').setInputFiles({name:'bad.shijian',mimeType:'application/zip',buffer:Buffer.from(invalid)});
   await expect(page.locator('#project-status')).toHaveClass(/error/);await expect(page.locator('#file-input')).toBeEnabled();expect(await pdf(page)).toEqual(expected);
-  await page.locator('#autosave-enabled').uncheck();await expect(page.locator('#autosave-status')).toContainText('已移除');await page.locator('#project-new').click();await expect(page.locator('#project-status')).toContainText('啟用自動儲存');await expect(page.locator('#page-count')).toHaveText('2');
+  await confirmWorkspace(page,'#autosave-enabled');await expect(page.locator('#autosave-status')).toContainText('已移除');await page.locator('#project-new').click();await expect(page.locator('#project-status')).toContainText('啟用自動儲存');await expect(page.locator('#page-count')).toHaveText('2');
   const backup=await downloadBytes(page,page.locator('#project-backup'));expect(backup.byteLength).toBeGreaterThan(100);
 });
 

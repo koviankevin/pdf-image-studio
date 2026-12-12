@@ -21,8 +21,9 @@ export function installDocumentTabs(api) {
     isBusy: api.isBusy,
     autosaveEnabled: api.autosaveEnabled,
     importFile: api.importFile,
+    addFiles: api.addFiles,
     close: api.close,
-    refresh: refreshClipboard,
+    refresh() { refreshClipboard(); api.refreshToolHub?.(); },
     shortcut(key) {
       if (document.querySelector('dialog[open]')) return false;
       const button = $(key === 'c' ? 'copy-document-pages' : 'paste-document-pages');
@@ -70,6 +71,13 @@ export function installDocumentTabs(api) {
   refreshClipboard();
   return {
     primaryClosed: () => !embedded && host.primaryClosed(),
+    drop(files) {
+      const target = embedded ? controller : host.current();
+      if (target && !target.isBusy()) return target.addFiles(files);
+      const message = target ? '請等待目前的文件處理完成後再拖入。' : '請先開啟文件或等候文件載入。';
+      if (embedded) api.status(message, true);
+      else $('document-tab-status').textContent = message;
+    },
     open: (id, name) => host.open(id, name, api.autosaveEnabled()),
     has: id => host.has(id),
     refresh() { refreshClipboard(); host.updateName(embedded?.id ?? api.id); },
@@ -81,12 +89,13 @@ function createHost(api, primary) {
   const {$} = api, main = $('main-content');
   main.insertAdjacentHTML('beforebegin', `<nav class="document-tabs" aria-label="文件分頁">
     <div class="document-tab-list" id="document-tab-list" role="group" aria-label="已開啟文件"></div>
-    <button type="button" class="secondary" id="open-document-files">＋ 開啟 PDF 分頁</button>
+    <button type="button" class="secondary" id="open-document-files">＋ 分開開啟 PDF</button>
     <input id="document-files" type="file" accept=".pdf,application/pdf" multiple hidden>
     <p class="field-hint" id="document-tab-status" role="status"></p>
   </nav>`);
   main.insertAdjacentHTML('afterend', `<section id="document-empty" class="document-empty" tabindex="-1" hidden>
     <h1>目前沒有開啟文件</h1><p>可從上方開啟其他 PDF。已儲存的工作區仍保留在這台裝置。</p>
+    <div id="recent-documents" aria-live="polite"></div>
     <button type="button" class="secondary" id="return-document-workspace">回到工作區</button>
   </section>`);
   const list = $('document-tab-list'), closedKey = 'shijian.closed-document.v1';
@@ -107,6 +116,35 @@ function createHost(api, primary) {
     tab.close.setAttribute('aria-label', `關閉 ${name} 分頁`);
   }
 
+  let recentRequest = 0;
+  async function showRecent(request) {
+    const box = $('recent-documents');
+    box.textContent = '正在查詢本機草稿…';
+    try {
+      const rows = await api.recent();
+      if (request !== recentRequest) return;
+      box.replaceChildren();
+      const saved = rows.filter(item => item.hasDraft && !item.deleting).sort((a,b) => b.savedAt - a.savedAt);
+      if (saved.length) {
+        const heading = document.createElement('h2');
+        heading.textContent = '繼續編輯本機草稿';
+        box.append(heading);
+      }
+      for (const item of saved) {
+        const button = document.createElement('button');
+        button.className = 'secondary';
+        button.textContent = [item.name, item.pages + ' 頁', item.sheets && 'A4 × ' + item.sheets,
+          item.savedAt && new Date(item.savedAt).toLocaleString('zh-TW')].filter(Boolean).join(' · ');
+        button.onclick = () => open(item.id,item.name,true);
+        box.append(button);
+      }
+      if (rows.some(row => row.error)) box.append('部分草稿暫時無法讀取，請回到工作區查看。');
+      else if (!saved.length) box.textContent = '這台裝置上沒有已儲存的草稿。';
+    } catch {
+      if (request === recentRequest) box.textContent = '暫時無法列出草稿，請回到工作區查看。';
+    }
+  }
+
   function select(id, focus = true) {
     active = id;
     for (const [key, tab] of tabs) {
@@ -122,6 +160,9 @@ function createHost(api, primary) {
     main.inert = main.hidden;
     $('document-empty').hidden = tabs.size > 0;
     document.body.classList.toggle('document-frame-active', main.hidden);
+    recentRequest++;
+    if (!tabs.size) void showRecent(recentRequest);
+    else $('recent-documents').replaceChildren();
     if (!tabs.size && focus) $('document-empty').focus({preventScroll: true});
   }
 
@@ -231,6 +272,14 @@ function createHost(api, primary) {
       event.returnValue = '';
     }
   });
+  const tabBar = document.querySelector('.document-tabs');
+  tabBar.addEventListener('dragover',event=>{
+    if (!event.dataTransfer?.types.includes('Files')) return;
+    const target = host.current();
+    say(target ? '放開後加入目前文件「' + target.name() + '」' : '請先開啟文件');
+  });
+  tabBar.addEventListener('dragleave',event=>{ if(!tabBar.contains(event.relatedTarget)) say(''); });
+  tabBar.addEventListener('drop',()=>say(''));
   $('open-document-files').disabled = !api.canCreate;
   $('open-document-files').onclick = () => $('document-files').click();
   $('document-files').onchange = async () => {

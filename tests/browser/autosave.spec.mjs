@@ -1,3 +1,4 @@
+import {confirmWorkspace} from '../support/workspace-confirm.mjs';
 import {test, expect,expectControlEnabled} from './fixtures.mjs';
 import {createFixtures} from '../support/pdfs.mjs';
 import {downloadBytes, inspectPdf} from '../support/ocr-pdf.mjs';
@@ -61,13 +62,13 @@ test('free A4 positions, crops and an unblurred Chinese title survive reload', {
 });
 
 test('clearing and opting out remove all persisted documents while keeping the active workspace usable', async ({page})=>{
-  await load(page); await saved(page); await page.locator('#autosave-enabled').uncheck();
+  await load(page); await saved(page); await confirmWorkspace(page,'#autosave-enabled');
   await expect(page.locator('#autosave-status')).toContainText('已移除'); await expect(page.locator('#page-count')).toHaveText('2');
   page.once('dialog',dialog=>dialog.accept()); await page.reload(); await expect(page.locator('#dropzone')).toHaveAttribute('aria-disabled','false');
   await expect(page.locator('#page-count')).toHaveText('0'); await expect(page.locator('#autosave-enabled')).not.toBeChecked();
   await page.locator('#autosave-enabled').check(); const {sources}=await createFixtures(),source=sources.get('A');
   await page.locator('#file-input').setInputFiles({name:source.name,mimeType:'application/pdf',buffer:Buffer.from(source.bytes)}); await saved(page);
-  await page.locator('#reset').click(); await expect(page.locator('#file-input')).toBeEnabled(); await page.reload();
+  await confirmWorkspace(page,'#reset'); await expect(page.locator('#file-input')).toBeEnabled(); await page.reload();
   await expect(page.locator('#page-count')).toHaveText('0'); await expect(page.locator('#dropzone')).toHaveAttribute('aria-disabled','false');
 });
 
@@ -86,7 +87,7 @@ test('another tab cannot silently overwrite a newer draft', async ({page,context
   await other.getByRole('button',{name:'旋轉第 2 頁',exact:true}).click(); await expect(other.locator('#autosave-status')).toContainText('其他分頁已更新');
   expect(await warns(other)).toBe(true); await page.reload(); await expect(page.locator('#page-count')).toHaveText('2'); await expect(page.locator('#file-input')).toBeEnabled();
   await expect(page.locator('.page-card').first()).toContainText('已旋轉 90°'); await expect(page.locator('.page-card').nth(1)).not.toContainText('已旋轉');
-  await other.locator('#autosave-enabled').uncheck(); await expect(other.locator('#autosave-status')).toContainText('已移除');
+  await confirmWorkspace(other,'#autosave-enabled'); await expect(other.locator('#autosave-status')).toContainText('已移除');
   await other.close(); await page.reload(); await expect(page.locator('#dropzone')).toHaveAttribute('aria-disabled','false'); await expect(page.locator('#page-count')).toHaveText('0');
 });
 
@@ -129,7 +130,7 @@ test('storage being unavailable or a saved thumbnail being corrupt cannot disabl
   await load(page); await saved(page);
   await page.evaluate(async()=>{const db=await new Promise(resolve=>{const r=indexedDB.open('shijian.workspace.v1',1);r.onsuccess=()=>resolve(r.result);});try{await new Promise(resolve=>{const tx=db.transaction('assets','readwrite');tx.objectStore('assets').clear();tx.oncomplete=resolve;});}finally{db.close();}});
   await page.reload(); await expect(page.locator('#autosave-status')).toContainText('無法還原'); await expect(page.locator('#dropzone')).toHaveAttribute('aria-disabled','false');
-  await expect(page.locator('#autosave-delete')).toBeEnabled(); await page.locator('#autosave-delete').click(); await expect(page.locator('#autosave-status')).toContainText('已刪除');
+  await expect(page.locator('#autosave-delete')).toBeEnabled(); await confirmWorkspace(page,'#autosave-delete'); await expect(page.locator('#autosave-status')).toContainText('已刪除');
   await page.addInitScript(()=>Object.defineProperty(window,'indexedDB',{get(){throw new DOMException('Storage blocked','SecurityError');}}));
   await load(page); await expect(page.locator('#autosave-status')).toContainText('無法還原'); await expect(page.locator('#autosave-now')).toBeDisabled();
   await page.getByRole('button',{name:'旋轉第 1 頁',exact:true}).click(); await expect(page.locator('#file-input')).toBeEnabled();
@@ -151,7 +152,7 @@ test('clearing while a source is being serialized cannot resurrect the deleted d
   await page.goto('/'); await expect(page.locator('#dropzone')).toHaveAttribute('aria-disabled','false');
   await page.evaluate(async()=>{const {PDFDocument}=await import('/vendor/pdf-lib/pdf-lib.mjs');const save=PDFDocument.prototype.save;let held=false;PDFDocument.prototype.save=async function(...args){if(!held){held=true;window.sourceSaveHeld=true;await new Promise(resolve=>window.releaseSourceSave=resolve);}return save.apply(this,args);};});
   const {sources}=await createFixtures(),source=sources.get('A'); await page.locator('#file-input').setInputFiles({name:source.name,mimeType:'application/pdf',buffer:Buffer.from(source.bytes)});
-  await page.waitForFunction(()=>window.sourceSaveHeld); await page.locator('#reset').click(); await page.evaluate(()=>window.releaseSourceSave());
+  await page.waitForFunction(()=>window.sourceSaveHeld); await confirmWorkspace(page,'#reset'); await page.evaluate(()=>window.releaseSourceSave());
   await expect(page.locator('#file-input')).toBeEnabled(); await page.reload(); await expect(page.locator('#dropzone')).toHaveAttribute('aria-disabled','false');
   await expect(page.locator('#page-count')).toHaveText('0');
 });

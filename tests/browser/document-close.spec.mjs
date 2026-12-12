@@ -1,3 +1,4 @@
+import {confirmWorkspace} from '../support/workspace-confirm.mjs';
 import {test,expect} from './fixtures.mjs';
 import {createFixtures} from '../support/pdfs.mjs';
 import {downloadBytes,inspectPdf} from '../support/ocr-pdf.mjs';
@@ -66,7 +67,7 @@ test('a failed save keeps the first document open, and retry retains the latest 
 });
 
 test('disabling autosave asks before closing and cancellation leaves the first document intact',async({page})=>{
-  await loadPrimary(page);await page.locator('#autosave-enabled').uncheck();await expect(page.locator('#autosave-status')).toContainText('已移除');
+  await loadPrimary(page);await confirmWorkspace(page,'#autosave-enabled');await expect(page.locator('#autosave-status')).toContainText('已移除');
   const close=page.getByRole('button',{name:'關閉 影片示範測試文件 分頁',exact:true});let cancel=true,asked=0;
   page.on('dialog',async dialog=>{expect(dialog.type()).toBe('confirm');asked++;if(cancel)await dialog.dismiss();else await dialog.accept();});
   await close.click();await expect.poll(()=>asked).toBe(1);await expect(page.locator('.document-tab')).toHaveCount(1);await expect(page.locator('#page-count')).toHaveText('2');

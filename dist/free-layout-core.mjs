@@ -1,7 +1,7 @@
 import {PDFDocument, rgb, pushGraphicsState, popGraphicsState} from './vendor/pdf-lib/pdf-lib.mjs';
-import {assemblePdf} from './editor-core.mjs?v=20261213-close';
-import {fitPage} from './imposition-core.mjs?v=20261213-close';
-import {embedChineseFont} from './document-model.mjs?v=20261213-close';
+import {assemblePdf} from './editor-core.mjs?v=20261213-workspace';
+import {fitPage} from './imposition-core.mjs?v=20261213-workspace';
+import {embedChineseFont} from './document-model.mjs?v=20261213-workspace';
 import {checkpoint} from './cancellation.mjs';
 
 export const MM = 72 / 25.4;

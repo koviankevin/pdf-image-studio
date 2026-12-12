@@ -1,3 +1,4 @@
+import {confirmWorkspace} from '../support/workspace-confirm.mjs';
 import {test,expect} from './fixtures.mjs';
 import {createFixtures} from '../support/pdfs.mjs';
 import {downloadBytes,inspectPdf} from '../support/ocr-pdf.mjs';
@@ -52,7 +53,7 @@ test('product center supports keyboard navigation and a 320px viewport',{tag:'@c
 });
 
 test('update checks identify the loaded build and preserve work until an explicit safe reload',async({page})=>{
-  await ready(page);await load(page);await saved(page);await page.locator('#autosave-enabled').uncheck();await expect(page.locator('#autosave-status')).toContainText('已移除');await page.locator('#product-support').click();await page.locator('#product-update-check').click();await expect(page.locator('#product-update-status')).toContainText('版本一致');await expect(page.locator('#product-update-actions')).toBeHidden();
+  await ready(page);await load(page);await saved(page);await confirmWorkspace(page,'#autosave-enabled');await expect(page.locator('#autosave-status')).toContainText('已移除');await page.locator('#product-support').click();await page.locator('#product-update-check').click();await expect(page.locator('#product-update-status')).toContainText('版本一致');await expect(page.locator('#product-update-actions')).toBeHidden();
   await page.route('**/release.json*',async route=>{const response=await route.fetch(),value=await response.json();value.buildId='f'.repeat(64);await route.fulfill({response,json:value});});
   await page.locator('#product-update-check').click();await expect(page.locator('#product-update-actions')).toBeVisible();await page.locator('#product-update-backed-up').check();await page.locator('#product-close').click();await page.locator('#product-support').click();await expect(page.locator('#product-update-backed-up')).not.toBeChecked();await page.locator('#product-update-reload').click();await expect(page.locator('#product-update-status')).toContainText('自動儲存已關閉');await expect(page.locator('#page-count')).toHaveText('2');await page.locator('#product-close').click();expect((await pdf(page)).map(p=>p.text.trim())).toEqual(['SOURCE_A_PAGE_1','SOURCE_A_PAGE_2']);
 });
@@ -91,7 +92,7 @@ test('diagnostics still work when a browser security policy throws on IndexedDB 
 
 
 test('an exported layout still needs a project backup before reload when autosave is off',async({page})=>{
-  await ready(page);await load(page);await page.locator('#free-layout').click();await page.locator('#free-preview').click();await expect(page.locator('#proof-download')).toBeEnabled();const output=await inspectPdf(page,await downloadBytes(page,page.locator('#proof-download')));expect(output[0].text).toContain('SOURCE_A_PAGE_1');await page.locator('#proof-close').click();await page.locator('#free-close').click();await page.locator('#delete-selected').click();await expect(page.locator('#page-count')).toHaveText('0');await saved(page);await page.locator('#autosave-enabled').uncheck();await expect(page.locator('#autosave-status')).toContainText('已移除');
+  await ready(page);await load(page);await page.locator('#free-layout').click();await page.locator('#free-preview').click();await expect(page.locator('#proof-download')).toBeEnabled();const output=await inspectPdf(page,await downloadBytes(page,page.locator('#proof-download')));expect(output[0].text).toContain('SOURCE_A_PAGE_1');await page.locator('#proof-close').click();await page.locator('#free-close').click();await page.locator('#delete-selected').click();await expect(page.locator('#page-count')).toHaveText('0');await saved(page);await confirmWorkspace(page,'#autosave-enabled');await expect(page.locator('#autosave-status')).toContainText('已移除');
   await page.route('**/release.json*',async route=>{const response=await route.fetch(),value=await response.json();value.buildId='f'.repeat(64);await route.fulfill({response,json:value});});await page.locator('#product-support').click();await page.locator('#product-update-check').click();await expect(page.locator('#product-update-actions')).toBeVisible();await page.locator('#product-update-reload').click();await expect(page.locator('#product-update-status')).toContainText('自動儲存已關閉');await expect(page.locator('#product-dialog')).toBeVisible();await page.locator('#product-close').click();await page.locator('#free-layout').click();await page.locator('#free-preview').click();await expect(page.locator('#proof-download')).toBeEnabled();const preserved=await inspectPdf(page,await downloadBytes(page,page.locator('#proof-download')));expect(preserved).toEqual(output);
 });
 

@@ -1,7 +1,7 @@
-import {removeNativeText} from './native-stream.mjs?v=20261213-close';
+import {removeNativeText} from './native-stream.mjs?v=20261213-workspace';
 import {PDFDocument,degrees} from './vendor/pdf-lib/pdf-lib.mjs';
 import {parsePages} from './utils.mjs';
-import {drawPageExtras,embedChineseFont} from './document-model.mjs?v=20261213-close';
+import {drawPageExtras,embedChineseFont} from './document-model.mjs?v=20261213-workspace';
 import {checkpoint} from './cancellation.mjs';
 
 export function parseSplitRanges(text,count){

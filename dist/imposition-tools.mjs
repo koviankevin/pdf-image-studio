@@ -1,6 +1,6 @@
-import {pdfCanvasContext} from './pdf-canvas.mjs?v=20261213-close';
+import {pdfCanvasContext} from './pdf-canvas.mjs?v=20261213-workspace';
 import * as pdfjs from './vendor/pdfjs/pdf.mjs';
-import {imposePdf, sheetLayout} from './imposition-core.mjs?v=20261213-close';
+import {imposePdf, sheetLayout} from './imposition-core.mjs?v=20261213-workspace';
 
 export function installImposition(api) {
   const {$} = api;

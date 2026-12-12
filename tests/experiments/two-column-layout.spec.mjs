@@ -1,3 +1,4 @@
+import {confirmWorkspace} from '../support/workspace-confirm.mjs';
 import {readFile, writeFile} from 'node:fs/promises';
 import {test, expect} from '../browser/fixtures.mjs';
 import {createConditionPdf} from '../support/scan-conditions.mjs';
@@ -20,7 +21,7 @@ test('inspect raw Tesseract blocks, paragraphs, lines and words on PR4 columns',
   }, [...fixture.pdf]));
   const results = [];
   for (const layout of ['auto', 'single-column']) {
-    if (results.length) await page.locator('#reset').click();
+    if (results.length) await confirmWorkspace(page,'#reset');
     await page.evaluate(() => {window.rawOcrLayouts = [];});
     await page.locator('#file-input').setInputFiles({name: 'PR4.pdf', mimeType: 'application/pdf', buffer: input});
     await expect(page.locator('#file-input')).toBeEnabled();

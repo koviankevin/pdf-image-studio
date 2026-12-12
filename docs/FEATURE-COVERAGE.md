@@ -1,6 +1,6 @@
 # 紙間功能與自動驗收範圍
 
-這份清單逐項對照目前 32 個工具入口及會實際操作對應控制項的驗收案例。它表示安排了哪些檢查，當次是否成功以 [GitHub Actions](https://github.com/koviankevin/pdf-image-studio/actions/workflows/tests.yml) 紀錄為準。
+這份清單逐項對照目前 34 個工具入口及會實際操作對應控制項的驗收案例。它表示安排了哪些檢查，當次是否成功以 [GitHub Actions](https://github.com/koviankevin/pdf-image-studio/actions/workflows/tests.yml) 紀錄為準。
 
 網頁的「所有功能與狀態」依本機文件、勾選頁與操作狀態提示可用條件，沒有加入使用者行為追蹤。可開啟不等於輸出內容已經驗收；保留原有輸出前預覽流程。
 
@@ -11,6 +11,7 @@
 | 功能入口 | 使用範圍 | 實際操作驗收 |
 | --- | --- | --- |
 | 加入 PDF／圖片 (`import`) | 多檔加入、圖片轉 PDF；加密 PDF 會提示輸入密碼。 | [multi-pdf.spec.mjs](../tests/browser/multi-pdf.spec.mjs)、[tool-coverage.spec.mjs](../tests/browser/tool-coverage.spec.mjs)、[autosave.spec.mjs](../tests/browser/autosave.spec.mjs) |
+| 分開開啟 PDF (`document-open`) | 把各份 PDF 分開開啟，互不合併。 | [document-tabs.spec.mjs](../tests/browser/document-tabs.spec.mjs) |
 | 圖片轉 PDF 設定 (`image-import`) | A4 或原尺寸、方向與留白，套用於接著加入的圖片。 | [tool-coverage.spec.mjs](../tests/browser/tool-coverage.spec.mjs) |
 | 工作區與專案備份 (`workspaces`) | 新增、切換工作區；下載或匯入專案接續編輯。 | [productivity.spec.mjs](../tests/browser/productivity.spec.mjs)、[productivity-regression.spec.mjs](../tests/browser/productivity-regression.spec.mjs) |
 | 自動儲存與草稿 (`autosave`) | 查看本機儲存狀態、立即儲存及草稿管理。 | [autosave.spec.mjs](../tests/browser/autosave.spec.mjs) |
@@ -22,6 +23,7 @@
 
 | 功能入口 | 使用範圍 | 實際操作驗收 |
 | --- | --- | --- |
+| 跨文件複製／貼上頁面 (`page-clipboard`) | 複製勾選頁並到其他分頁貼上。 | [document-tabs.spec.mjs](../tests/browser/document-tabs.spec.mjs) |
 | 選頁、排序與移動 (`page-order`) | 勾選頁碼、拖曳排序或輸入移動位置。 | [multi-pdf.spec.mjs](../tests/browser/multi-pdf.spec.mjs) |
 | 復原／重做 (`undo`) | 保留整理、文字與排版操作的復原入口及快捷鍵。 | [productivity.spec.mjs](../tests/browser/productivity.spec.mjs)、[workflow.spec.mjs](../tests/browser/workflow.spec.mjs)、[tool-hub.spec.mjs](../tests/browser/tool-hub.spec.mjs) |
 | 複製頁面 (`duplicate`) | 在原頁後加入副本，保留頁面編輯。 | [productivity.spec.mjs](../tests/browser/productivity.spec.mjs) |
@@ -80,7 +82,7 @@
 
 0.12.1 在 `tool-hub.spec.mjs` 補驗移除全部頁面後的復原入口、只剩重做時的定位，以及未勾選頁面時開啟既有 OCR 校對。從入口定位不會直接操作；實際復原／重做及再次下載的 PDF 文字、尺寸與像素均需一致。
 
-0.12.2 補驗 A4 任務在未選頁、重新開啟草稿、工作區無頁面及空白排版時仍能接續；圖片零結果失敗／取消、部分結果取消與重試的入口狀態及實際輸出。`tool-state-matrix.spec.mjs` 另外對照 17 種一般狀態的 32 個入口與原有控制項。
+0.12.2 補驗 A4 任務在未選頁、重新開啟草稿、工作區無頁面及空白排版時仍能接續；圖片零結果失敗／取消、部分結果取消與重試的入口狀態及實際輸出。`tool-state-matrix.spec.mjs` 另外對照 17 種一般狀態的 34 個入口與原有控制項。
 
 0.12.3 在桌面與 320px 寬度驗證收合設定後仍可停止 OCR 與套用範本，範本進度持續可見，取消後實際 PDF 文字、尺寸與像素一致。欄位群組載入改用實際 `:disabled` 狀態；`control-readiness.spec.mjs` 驗證自身與繼承停用，單元政策阻擋舊 matcher 寫法。
 

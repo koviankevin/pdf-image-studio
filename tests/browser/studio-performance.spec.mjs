@@ -1,3 +1,4 @@
+import {confirmWorkspace} from '../support/workspace-confirm.mjs';
 import {writeFile} from 'node:fs/promises';
 import {test,expect,expectControlEnabled} from './fixtures.mjs';
 import {comparisonFiles} from '../support/comparison.mjs';
@@ -22,8 +23,8 @@ test('50-page comparison stays bounded, responds to cancellation and releases wo
   for(let cycle=0;cycle<4;cycle++){await page.locator('#compare-open').click();await expect(page.locator('#compare-scan')).toBeEnabled();await page.locator('#compare-close').click();await expect(page.locator('#file-input')).toBeEnabled();}
   const metrics=await page.evaluate(()=>{clearInterval(comparisonTimer);measureComparison=false;return {...comparisonMetrics,remainingURLs:comparisonMetrics.urls.size,urls:undefined};});await session.send('HeapProfiler.collectGarbage');const growth=await heap()-before;
   expect(metrics.maxEdge).toBeLessThanOrEqual(1200);expect(metrics.peakWorkers).toBe(1);expect(metrics.workers).toBe(0);expect(metrics.remainingURLs).toBe(0);expect(metrics.maxGap).toBeLessThan(2000);expect(growth).toBeLessThan(64*1024*1024);
-  await page.locator('#reset').click();await expect(page.locator('#page-count')).toHaveText('0');await expect(page.locator('#file-input')).toBeEnabled();await session.send('HeapProfiler.collectGarbage');expect(await page.evaluate(()=>sourceWeakRefs.every(reference=>!reference.deref()))).toBe(true);
-  const {sources}=await createFixtures(),source=sources.get('A');await page.locator('#file-input').setInputFiles({name:source.name,mimeType:'application/pdf',buffer:Buffer.from(source.bytes)});await expect(page.locator('#file-input')).toBeEnabled();await page.locator('#compare-open').click();await expect(page.locator('#compare-dialog')).not.toBeVisible();await page.locator('#reset').click();await expect(page.locator('#file-input')).toBeEnabled();await session.send('HeapProfiler.collectGarbage');expect(await page.evaluate(()=>sourceWeakRefs.every(reference=>!reference.deref()))).toBe(true);
+  await confirmWorkspace(page,'#reset');await expect(page.locator('#page-count')).toHaveText('0');await expect(page.locator('#file-input')).toBeEnabled();await session.send('HeapProfiler.collectGarbage');expect(await page.evaluate(()=>sourceWeakRefs.every(reference=>!reference.deref()))).toBe(true);
+  const {sources}=await createFixtures(),source=sources.get('A');await page.locator('#file-input').setInputFiles({name:source.name,mimeType:'application/pdf',buffer:Buffer.from(source.bytes)});await expect(page.locator('#file-input')).toBeEnabled();await page.locator('#compare-open').click();await expect(page.locator('#compare-dialog')).not.toBeVisible();await confirmWorkspace(page,'#reset');await expect(page.locator('#file-input')).toBeEnabled();await session.send('HeapProfiler.collectGarbage');expect(await page.evaluate(()=>sourceWeakRefs.every(reference=>!reference.deref()))).toBe(true);
   const report=testInfo.outputPath('comparison-performance.json');await writeFile(report,JSON.stringify({...metrics,elapsedMs:Date.now()-started,heapGrowthBytes:growth},null,2));await testInfo.attach('comparison-performance.json',{path:report,contentType:'application/json'});
 });
 

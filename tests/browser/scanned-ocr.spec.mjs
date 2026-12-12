@@ -1,3 +1,4 @@
+import {confirmWorkspace} from '../support/workspace-confirm.mjs';
 import {writeFile} from 'node:fs/promises';
 import {test, expect} from './fixtures.mjs';
 import {scanCases, createScanPdf, characterErrorRate, normalizeOcrText} from '../support/scans.mjs';
@@ -150,7 +151,7 @@ for (const layout of ['auto', 'single-column']) for (const scenario of scanCases
       }
       // Reimport through the UI: exported text must take the native path and
       // must not invoke another OCR worker or lose the saved corrections.
-      await page.locator('#reset').click();
+      await confirmWorkspace(page,'#reset');
       await expect(page.locator('#page-count')).toHaveText('0');
       await page.locator('#file-input').setInputFiles({name: 'corrected-scans.pdf',
         mimeType: 'application/pdf', buffer: bytes});

@@ -43,7 +43,17 @@ test('A4 produces an actual 600 DPI PNG and copies the same full-resolution byte
 
 test('oversized 600 DPI output reports the failure beside results and offers explicit smaller retry',{tag:'@compatibility'},async({page})=>{
  await load(page,[1600,2000]);await page.locator('[data-task="organize"]').click();const before=await inspectPdf(page,await downloadBytes(page,page.locator('#export-pdf')));await page.locator('[data-task="capture"]').click();await page.locator('#dpi').selectOption('600');await page.locator('#convert').click();await expect(page.locator('#file-input')).toBeEnabled();await expect(page.locator('#image-status')).toContainText('安全範圍');await expect(page.locator('#image-status')).toBeInViewport();await expect(page.locator('#gallery .card')).toHaveCount(0);await expect(page.locator('#image-safe-retry')).toBeVisible();await expect(page.locator('#proof-dialog')).toBeHidden();
- await page.locator('#image-safe-retry').click();await expect(page.locator('#file-input')).toBeEnabled();await expect(page.locator('#dpi')).toHaveValue('600');await expect(page.locator('#max-edge')).toHaveValue('4096');const bytes=await downloadBytes(page,page.getByRole('button',{name:'下載第 1 頁圖片',exact:true}));expect(pngInfo(bytes)).toEqual({width:3277,height:4096,ppm:Math.round(147/.0254),unit:1});await page.locator('[data-task="organize"]').click();expect(await inspectPdf(page,await downloadBytes(page,page.locator('#export-pdf')))).toEqual(before);
+ await page.locator('#image-safe-retry').click();await expect(page.locator('#file-input')).toBeEnabled();await expect(page.locator('#dpi')).toHaveValue('600');await expect(page.locator('#max-edge')).toHaveValue('4096');const bytes=await downloadBytes(page,page.getByRole('button',{name:'下載第 1 頁圖片',exact:true}));expect(pngInfo(bytes)).toEqual({width:3277,height:4096,ppm:Math.round(147/.0254),unit:1});
+ await expect(page.locator('#image-cap')).toContainText('本次重試');
+ await page.locator('#format').selectOption('jpeg');
+ expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('shijian.output.v1')).settings.maxEdge)).toBe(0);
+ const next=await PDFDocument.create();next.addPage([300,400]);
+ await page.locator('#file-input').setInputFiles({name:'next.pdf',mimeType:'application/pdf',buffer:Buffer.from(await next.save())});
+ await expect(page.locator('#page-count')).toHaveText('2');
+ await expect(page.locator('#max-edge')).toHaveValue('0');
+ await expect(page.locator('#file-input')).toBeEnabled();
+ await page.locator('#page-grid input[type="checkbox"]').last().uncheck();
+ await page.locator('[data-task="organize"]').click();expect(await inspectPdf(page,await downloadBytes(page,page.locator('#export-pdf')))).toEqual(before);
 });
 
 test('crop dialog changes DPI locally and exports the predicted pixels with the selected density',{tag:'@compatibility'},async({page})=>{
