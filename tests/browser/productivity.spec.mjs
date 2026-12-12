@@ -32,7 +32,7 @@ test('portable backups restore files, annotations and A4 items in a fresh browse
   await page.getByRole('button',{name:'標記第 1 頁',exact:true}).click();await expectControlEnabled(page.locator('#mark-fields'));await page.locator('[data-tool="text"]').click();await page.locator('#mark-text').fill('備份保留中文');await page.locator('#mark-center').click();await page.locator('#mark-save').click();await expect(page.locator('#file-input')).toBeEnabled();
   const expected=await pdf(page);await panel(page);const backup=await downloadBytes(page,page.locator('#project-backup'));
   const context=await browser.newContext(),next=await context.newPage();
-  try{await next.goto(baseURL);await expect(next.locator('#dropzone')).toHaveAttribute('aria-disabled','false');await panel(next);
+  try{await next.goto(baseURL);await expect(next.locator('#dropzone')).toHaveAttribute('aria-disabled','false');await next.locator('[data-task="all"]').click();await panel(next);
     await next.locator('#project-file').setInputFiles({name:'跨電腦.shijian',mimeType:'application/zip',buffer:backup});
     await expect(next.locator('#project-current')).toContainText('跨電腦專案');await expect(next.locator('#page-count')).toHaveText('2');await expect(next.locator('#file-input')).toBeEnabled();expect(await pdf(next)).toEqual(expected);
     await next.locator('#free-layout').click();await expect(next.locator('#free-item option')).toHaveCount(4);await expect(next.locator('#free-sheet')).toContainText('備份保留版面');
