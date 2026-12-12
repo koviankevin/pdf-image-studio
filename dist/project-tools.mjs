@@ -1,7 +1,7 @@
-import {openProjectCatalog,projectDB} from './project-catalog.mjs?v=20261028-hub5';
-import {openDraftStore} from './draft-store.mjs?v=20261028-hub5';
-import {packProject,unpackProject} from './project-files.mjs?v=20261028-hub5';
-import {inspectStoredWorkspace} from './storage-summary.mjs?v=20261104-tabs';
+import {openProjectCatalog,projectDB} from './project-catalog.mjs?v=20261111-images';
+import {openDraftStore} from './draft-store.mjs?v=20261111-images';
+import {packProject,unpackProject} from './project-files.mjs?v=20261111-images';
+import {inspectStoredWorkspace} from './storage-summary.mjs?v=20261111-images';
 
 export async function installProjects(api){
   const {$}=api;

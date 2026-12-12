@@ -69,7 +69,7 @@ for(const task of ['capture','all'])test(`regional OCR from ${task} keeps cancel
   await page.route('**/vendor/ocr/tesseract.mjs',async route=>{const response=await route.fetch();requested();await gate;await route.fulfill({response});});
   await ready(page);await load(page);await mode(page,task);
   if(task==='all'){await page.locator('.ocr-settings > summary').click();await page.getByRole('button',{name:'框選第 1 頁',exact:true}).click();}else await page.locator('#task-start').click();
-  await expectControlEnabled(page.locator('#crop-controls'));await page.locator('#crop-ocr').click();await loading;
+  await expectControlEnabled(page.locator('#crop-controls'));if(task==='capture')await page.locator('#crop-more > summary').click();await page.locator('#crop-ocr').click();await loading;
   try{
     await expect(page.locator(`[data-task="${task==='all'?'all':'text'}"]`)).toHaveAttribute('aria-pressed','true');await expect(page.locator('#ocr-cancel')).toBeVisible();await page.locator('#ocr-cancel').click();await expect(page.locator('#file-input')).toBeEnabled({timeout:2000});await expect(page.locator('#status')).toContainText('已停止');
   }finally{release();}

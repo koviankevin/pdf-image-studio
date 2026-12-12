@@ -1,4 +1,4 @@
-import {outputPresets, validSettings, matchingPreset, readPreferences, createExportReceipts} from './workflow-core.mjs?v=20261028-hub5';
+import {outputPresets, validSettings, matchingPreset, readPreferences, createExportReceipts} from './workflow-core.mjs?v=20261111-images';
 
 export function installWorkflow(api) {
   const {$} = api, key = 'shijian.output.v1', receipts = createExportReceipts();

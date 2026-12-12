@@ -1,4 +1,4 @@
-import {storedSummary} from './product-core.mjs?v=20261104-tabs';
+import {storedSummary} from './product-core.mjs?v=20261111-images';
 
 // Read only the small state record. Listing workspaces must not deserialize
 // every source PDF or preview into memory, or create a missing workspace DB.

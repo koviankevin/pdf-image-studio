@@ -1,4 +1,4 @@
-import {openDraftStore, validateDraft, validateDraftMetadata, DraftConflict} from './draft-store.mjs?v=20261028-hub5';
+import {openDraftStore, validateDraft, validateDraftMetadata, DraftConflict} from './draft-store.mjs?v=20261111-images';
 
 export function installAutosave(api) {
   const {$} = api, preference = 'shijian.autosave.enabled';

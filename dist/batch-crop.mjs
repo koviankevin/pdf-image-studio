@@ -1,4 +1,4 @@
-import {selectionToCrop} from './editor-core.mjs?v=20261028-hub5';
+import {selectionToCrop} from './editor-core.mjs?v=20261111-images';
 import {checkpoint} from './cancellation.mjs';
 
 export function cropTargets(pages,selected,mode){

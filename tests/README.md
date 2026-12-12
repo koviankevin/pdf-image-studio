@@ -362,3 +362,9 @@ PNG 簽章、實際／宣告尺寸、300 KB 上限及上傳目錄內的檔案；
 `long-task-visibility.spec.mjs` 在 1440px 與 320px 驗證 OCR／範本設定收合後的停止與進度、取消回復及實際 PDF。測試在真實模組匯入／PNG 編碼邊界等待，不以固定延遲猜測處理階段。
 
 `support/control-state.mjs` 的 `expectControlEnabled` 檢查實際 CSS `:disabled`，包含祖先 fieldset 停用；44 處 fieldset 等待已改用此 helper。`control-readiness.spec.mjs` 驗證停用時 helper 確實等待失敗、啟用後通過；`unit/control-state-policy.test.mjs` 防止已登錄 fieldset 使用會誤判的通用 enabled/disabled matcher。原有輸出與取消斷言保留。
+
+## v1.1.1 圖片工作流程
+
+`browser/image-workflow.spec.mjs` 以全新偏好與合成 A4／超大頁驗證預設圖片入口、舊 all 偏好的單次轉換與明確選擇保留、1440／320 px 進度與停止、結果可見性、實際 600 DPI PNG 及複製位元組相等、超限錯誤與明確 4096 px 重試、原 PDF 文字／尺寸／像素不變、框選內 DPI 設定與像素預估、真正編碼失敗／剪貼簿拒絕的區別、下載替代及取消恢復。核心案例納入 Firefox／WebKit。
+
+通用編輯回歸的 `fixtures.mjs` 使用 `allTools` 選項，明確選擇所有工具以操作合併、OCR、A4 等既有路徑；新的圖片工作流程以 `test.use({allTools:false})` 保留乾淨啟動，避免測試偏好掩蓋真實預設介面。`unit/image-sizing.test.mjs` 驗證預估像素的進位、實際 DPI 與原有安全上限；瀏覽器案例再比對真正 PNG，並非只測畫面文字。

@@ -1,16 +1,19 @@
-import {cropTargets,batchCropEdits} from './batch-crop.mjs?v=20261028-hub5';
-import {parseSplitRanges,assemblePdf,viewportCrop,selectionToCrop} from './editor-core.mjs?v=20261028-hub5';
+import {imageOutputPlan} from './image-sizing.mjs?v=20261111-images';
+import {cropTargets,batchCropEdits} from './batch-crop.mjs?v=20261111-images';
+import {parseSplitRanges,assemblePdf,viewportCrop,selectionToCrop} from './editor-core.mjs?v=20261111-images';
 import {zipSync} from './vendor/fflate/fflate.mjs';
 
 export function installPageTools(api){
   const {$}=api;let editor=null,editorUrl=null,working=false,pointer=null,batchController=null;
   function imageOptions(){const quality=Number($('jpeg-quality').value)/100,maxEdge=Number($('max-edge').value);if(!Number.isFinite(quality)||quality<.3||quality>1)throw new Error('JPG 品質須介於 30% 至 100%。');if(!Number.isInteger(maxEdge)||maxEdge<0||maxEdge>16384||(maxEdge>0&&maxEdge<64))throw new Error('長邊上限請輸入 0（不限），或 64 至 16,384 px。');return{quality,maxEdge};}
+  const sizeViews=new WeakMap();let hintVersion=0,lastHint='',lastHintRecord;
+  function updateSizeHint(){const records=api.chosen(),record=records[0],dpi=Number($('dpi').value),edge=Number($('max-edge').value),key=record?JSON.stringify([record.id,record.rotation,record.crop,records.length,dpi,edge]):`empty:${dpi}:${edge}`;if(key===lastHint&&record===lastHintRecord)return;lastHint=key;lastHintRecord=record;const version=++hintVersion;if(!record){$('size-hint').textContent=`加入 PDF 後會顯示實際圖片大小。A4 在 ${dpi} DPI 約為 ${Math.round(210/25.4*dpi)} × ${Math.round(297/25.4*dpi)} px。`;return;}let view=sizeViews.get(record);if(!view){view=api.pageViewport(api.getSources().get(record.sourceId),record);sizeViews.set(record,view);}view.then(region=>{if(version!==hintVersion)return;try{const plan=imageOutputPlan(region,dpi,edge);$('size-hint').textContent=`第一個勾選頁：${plan.message}${edge>0?`（設定 ${dpi} DPI，長邊上限 ${edge} px）`:''}${records.length>1?'。其他頁依原始尺寸輸出。':''}`;}catch(error){$('size-hint').textContent=error.message;}}).catch(()=>{if(version===hintVersion)$('size-hint').textContent='無法預估此頁尺寸；可先框選局部，或設定長邊上限。';});}
   const invalidateEstimate=()=>$('estimate-result').textContent='依頁面內容、格式與尺寸估算。';
   function splitGroups(){const pages=api.getPages();return $('split-mode').value==='each'?api.chosen().map(page=>[page]):parseSplitRanges($('split-ranges').value,pages.length).map(group=>group.map(index=>pages[index-1]));}
   function refresh(){
     $('split-fields').disabled=api.isBusy();$('estimate-size').disabled=api.isBusy()||!api.chosen().length;
     $('quality-wrap').hidden=$('format').value!=='jpeg';$('quality-value').textContent=`${$('jpeg-quality').value}%`;
-    const edge=Number($('max-edge').value),dpi=Number($('dpi').value);$('size-hint').textContent=edge>0?`以 ${dpi} DPI 為上限，長邊最多 ${edge} px；實際尺寸與 DPI 會列在每張圖片下方。`:`A4 在 ${dpi} DPI 約為 ${Math.round(210/25.4*dpi)} × ${Math.round(297/25.4*dpi)} px`;
+    updateSizeHint();
     $('split-ranges-wrap').hidden=$('split-mode').value!=='ranges';
     try{const groups=splitGroups();$('split-summary').textContent=groups.length?`將輸出 ${groups.length} 份 PDF，共 ${groups.reduce((n,g)=>n+g.length,0)} 頁。`:'請先加入並勾選頁面。';$('split-pdf').disabled=api.isBusy()||!groups.length;}catch(error){$('split-summary').textContent=error.message;$('split-pdf').disabled=true;}
   }
@@ -33,9 +36,18 @@ export function installPageTools(api){
   const dialog=$('crop-dialog'),stage=$('crop-stage'),selectionBox=$('crop-selection');
   function editorStatus(text,error=false){$('crop-status').textContent=text;$('crop-status').classList.toggle('error',error);}
   function setWorking(value){working=value;$('crop-controls').disabled=value;$('crop-close').disabled=value;stage.classList.toggle('working',value);}
+  function outputPlan(){
+    if(!editor?.viewport)return null;
+    if(!working){$('crop-copy').textContent='複製框選區域';$('crop-download').textContent='下載框選圖片';}
+    try{const options=imageOptions(),region=viewportCrop(editor.viewport,currentCrop()),plan=imageOutputPlan(region,Number($('dpi').value),options.maxEdge);$('crop-output-settings').textContent=`設定 ${$('dpi').value} DPI${options.maxEdge?`，長邊上限 ${options.maxEdge} px`:''}。${plan.safe?'圖片將輸出：':''}${plan.message}${plan.safe?'；複製一律使用 PNG。':''}`;$('crop-output-settings').classList.toggle('error',!plan.safe);$('crop-safe-size').hidden=plan.safe;return plan;}
+    catch(error){$('crop-output-settings').textContent=error.message;$('crop-output-settings').classList.add('error');$('crop-safe-size').hidden=true;return null;}
+  }
+  function syncOutputFields(){for(const [local,main] of [['crop-dpi','dpi'],['crop-max-edge','max-edge']])$(local).value=$(main).value;outputPlan();}
+  for(const [local,main]of [['crop-dpi','dpi'],['crop-max-edge','max-edge']])$(local).addEventListener('input',()=>{if(working)return;$(main).value=$(local).value;for(const type of ['input','change'])$(main).dispatchEvent(new Event(type,{bubbles:true}));outputPlan();});
+  $('crop-safe-size').onclick=()=>{if(working)return;$('crop-max-edge').value='4096';$('crop-max-edge').dispatchEvent(new Event('input',{bubbles:true}));editorStatus('已設定 4,096 px 長邊上限；實際尺寸與 DPI 如上，可重新複製或下載。');};
   function readFields(){const selection={x:Number($('crop-x').value)/100,y:Number($('crop-y').value)/100,width:Number($('crop-width').value)/100,height:Number($('crop-height').value)/100};selectionToCrop(editor.viewport,selection);return selection;}
   function showSelection(selection){const {x,y,width,height}=selection;selectionBox.hidden=false;Object.assign(selectionBox.style,{left:`${x*100}%`,top:`${y*100}%`,width:`${width*100}%`,height:`${height*100}%`});}
-  function writeFields(selection){const left=Math.round(selection.x*10000),top=Math.round(selection.y*10000),right=Math.min(10000,Math.round((selection.x+selection.width)*10000)),bottom=Math.min(10000,Math.round((selection.y+selection.height)*10000));const rounded={x:left/100,y:top/100,width:(right-left)/100,height:(bottom-top)/100};for(const [key,id] of [['x','crop-x'],['y','crop-y'],['width','crop-width'],['height','crop-height']])$(id).value=String(rounded[key]);showSelection(readFields());}
+  function writeFields(selection){const left=Math.round(selection.x*10000),top=Math.round(selection.y*10000),right=Math.min(10000,Math.round((selection.x+selection.width)*10000)),bottom=Math.min(10000,Math.round((selection.y+selection.height)*10000));const rounded={x:left/100,y:top/100,width:(right-left)/100,height:(bottom-top)/100};for(const [key,id] of [['x','crop-x'],['y','crop-y'],['width','crop-width'],['height','crop-height']])$(id).value=String(rounded[key]);showSelection(readFields());outputPlan();}
   function currentCrop(){const s=readFields();if(s.x===0&&s.y===0&&s.width===1&&s.height===1)return null;return selectionToCrop(editor.viewport,s);}
   function cropToSelection(){const rect=viewportCrop(editor.viewport,editor.crop);return{x:Math.max(0,rect.x/editor.viewport.width),y:Math.max(0,rect.y/editor.viewport.height),width:Math.min(1,rect.width/editor.viewport.width),height:Math.min(1,rect.height/editor.viewport.height)};}
   async function loadEditorImage(){
@@ -46,12 +58,12 @@ export function installPageTools(api){
   }
   async function openEditor(page,index){
     if(api.isBusy())return;api.setBusy(true);editor={page,position:index+1,rotation:page.rotation||0,crop:page.crop?{...page.crop}:null,viewport:null};$('crop-title').textContent=`第 ${index+1} 頁 · 框選與裁切`;
-    $('crop-output-settings').textContent=`圖片使用目前的 ${$('dpi').value} DPI 與長邊上限；複製一律使用 PNG。`;
+    $('crop-more').open=document.body.dataset.workflow!=='capture';syncOutputFields();
     dialog.showModal();await loadEditorImage();
   }
   const closeEditor=()=>{if(!working)dialog.close();};$('crop-close').onclick=closeEditor;dialog.addEventListener('cancel',event=>{if(working)event.preventDefault();});
   dialog.addEventListener('close',()=>{editor=null;pointer=null;$('crop-image').removeAttribute('src');if(editorUrl)URL.revokeObjectURL(editorUrl);editorUrl=null;api.setBusy(false);});
-  for(const id of ['crop-x','crop-y','crop-width','crop-height'])$(id).addEventListener('input',()=>{if(!editor?.viewport||working)return;try{showSelection(readFields());editorStatus('範圍已更新。');}catch(error){editorStatus(error.message,true);}});
+  for(const id of ['crop-x','crop-y','crop-width','crop-height'])$(id).addEventListener('input',()=>{if(!editor?.viewport||working)return;try{showSelection(readFields());outputPlan();editorStatus('範圍已更新。');}catch(error){editorStatus(error.message,true);}});
   $('crop-full').onclick=()=>{writeFields({x:0,y:0,width:1,height:1});editor.crop=null;editorStatus('已選取完整頁面。按「套用旋轉與裁切」可移除目前裁切。');};
   async function rotateDraft(delta){if(working||!editor?.viewport)return;try{editor.crop=currentCrop();editor.rotation=(editor.rotation+delta+360)%360;await loadEditorImage();}catch(error){editorStatus(error.message,true);}}
   $('crop-rotate-left').onclick=()=>rotateDraft(-90);$('crop-rotate-right').onclick=()=>rotateDraft(90);
@@ -62,12 +74,13 @@ export function installPageTools(api){
   stage.addEventListener('pointercancel',()=>{if(pointer)writeFields(pointer.previous);pointer=null;});
   function regionRequest(type){const crop=currentCrop(),options=imageOptions();return api.renderBlob(api.getSources().get(editor.page.sourceId),editor.page.index,Number($('dpi').value),type,false,{...editor.page,rotation:editor.rotation,crop},options);}
   $('crop-copy').onclick=async()=>{
-    if(working||!editor?.viewport)return;try{currentCrop();imageOptions();}catch(error){editorStatus(error.message,true);return;}setWorking(true);editorStatus('正在產生高解析度框選圖片…');
-    try{if(window.isSecureContext&&navigator.clipboard?.write&&window.ClipboardItem){const png=regionRequest('png').then(result=>result.blob);await navigator.clipboard.write([new ClipboardItem({'image/png':png})]);editorStatus('已複製框選圖片，可直接貼到 Word、簡報或聊天視窗。');}
-      else{const result=await regionRequest('png');api.download(result.blob,`${api.filename()}_region.png`);editorStatus('此瀏覽器不支援圖片剪貼簿，已改為下載框選 PNG。');}
-    }catch{editorStatus('無法存取剪貼簿，請使用「下載框選圖片」。',true);}finally{setWorking(false);}
+    if(working||!editor?.viewport)return;try{currentCrop();imageOptions();const plan=outputPlan();if(!plan)throw Error($('crop-output-settings').textContent);if(!plan.safe)throw Error(plan.message);}catch(error){editorStatus(error.message,true);return;}setWorking(true);$('crop-copy').textContent='正在產生圖片…';editorStatus('正在產生高解析度框選圖片…');
+    let renderingError=null,copied=false;
+    try{if(window.isSecureContext&&navigator.clipboard?.write&&window.ClipboardItem){const png=regionRequest('png').then(result=>result.blob,error=>{renderingError=error;throw error;});void png.catch(()=>{});await navigator.clipboard.write([new ClipboardItem({'image/png':png})]);copied=true;$('crop-copy').textContent='已複製，可直接貼上';editorStatus('已複製框選圖片，可直接貼到 Word、簡報或聊天視窗。');}
+      else{const result=await regionRequest('png');api.download(result.blob,`${api.filename()}_region.png`);copied=true;$('crop-copy').textContent='已改為下載 PNG';editorStatus('此瀏覽器不支援圖片剪貼簿，已改為下載框選 PNG。請查看瀏覽器下載清單。');}
+    }catch{editorStatus(renderingError?`圖片產生失敗：${renderingError.message}。請調整尺寸後重試。`:'無法存取剪貼簿，請使用「下載框選圖片」。',true);$('crop-status').scrollIntoView({block:'nearest'});}finally{setWorking(false);if(!copied)$('crop-copy').textContent='複製框選區域';}
   };
-  $('crop-download').onclick=async()=>{if(working||!editor?.viewport)return;setWorking(true);try{const type=$('format').value,result=await regionRequest(type);api.download(result.blob,`${api.filename()}_p${String(editor.position).padStart(3,'0')}_region.${type==='png'?'png':'jpg'}`);editorStatus(`已下載框選圖片：${result.width} × ${result.height} px，${api.bytes(result.blob.size)}。`);}catch(error){editorStatus(error.message,true);}finally{setWorking(false);}};
+  $('crop-download').onclick=async()=>{if(working||!editor?.viewport)return;setWorking(true);try{const type=$('format').value,result=await regionRequest(type);api.download(result.blob,`${api.filename()}_p${String(editor.position).padStart(3,'0')}_region.${type==='png'?'png':'jpg'}`);editorStatus(`已下載框選圖片：${result.width} × ${result.height} px · ${result.dpi} DPI，${api.bytes(result.blob.size)}。請到瀏覽器下載清單查看。`);}catch(error){editorStatus(error.message,true);}finally{setWorking(false);}};
   $('crop-add-layout').onclick=()=>{if(working||!editor?.viewport)return;try{const record={...editor.page,rotation:editor.rotation,crop:currentCrop()};dialog.addEventListener('close',()=>api.addLayoutPiece(record),{once:true});dialog.close();}catch(error){editorStatus(error.message,true);}};
   $('crop-ocr').onclick=()=>{if(working||!editor?.viewport)return;try{const record=editor.page,region={rotation:editor.rotation,crop:currentCrop()};dialog.addEventListener('close',()=>void api.recognizeRegion(record,region),{once:true});dialog.close();}catch(error){editorStatus(error.message,true);}};
   $('crop-batch-cancel').onclick=()=>{batchController?.abort();api.cancelRendering();};

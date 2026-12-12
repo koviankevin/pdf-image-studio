@@ -5,6 +5,7 @@ import regression from './playwright.config.mjs';
 export default defineConfig(regression, {
   testDir: './tests',
   testMatch: [
+    'browser/image-workflow.spec.mjs',
     'browser/imposition.spec.mjs',
     'browser/resource-lifecycle.spec.mjs',
     'browser/safety-performance.spec.mjs',

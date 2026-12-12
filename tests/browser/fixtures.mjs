@@ -4,6 +4,13 @@ import {fileURLToPath} from 'node:url';
 import {test as base, expect} from '@playwright/test';
 
 export const test = base.extend({
+  // General editing regressions explicitly choose all tools. Fresh-start image
+  // workflow cases opt out so they test the actual new-user default.
+  allTools: [true, {option: true}],
+  editingPreference: [async ({context, allTools}, use) => {
+    if (allTools) await context.addInitScript(() => {try {if (localStorage.getItem('shijian.task.v1') === null) {localStorage.setItem('shijian.task.v1', 'all');localStorage.setItem('shijian.image-flow.v1', '1');}} catch {}});
+    await use();
+  }, {auto: true}],
   // Enabled only by the small Firefox/WebKit suite. Observe the real page CSP;
   // do not bypass it or change production assets for compatibility checks.
   compatibilityDiagnostics: [async ({page, browser, context}, use, testInfo) => {

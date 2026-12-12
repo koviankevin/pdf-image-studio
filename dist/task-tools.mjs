@@ -1,13 +1,14 @@
 const tasks = {
-  all: ['全部工具', '顯示所有工具；也可切換任務，只留下相關設定。'],
+  capture: ['PDF 轉圖片', '加入 PDF → 選清晰度 → 產生圖片。每張都能複製或下載；只要局部時可點頁面框選。'],
   edit: ['修改文字', '勾選一頁 → 原文編輯；掃描頁用文字替換。編輯完成後儲存此頁，再預覽輸出。'],
-  capture: ['截圖複製', '加入文件 → 點頁面框選 → 複製圖片。解析度與長邊上限沿用左側圖片設定。'],
+
   organize: ['合併整理', '加入多份文件 → 勾選、拖曳調整頁序 → 預覽並下載新 PDF。'],
   layout: ['排成 A4', '勾選需要的頁面 → 選固定拼版或自由排版 → 預覽並下載 A4 PDF。'],
   text: ['辨識文字', '勾選需要的頁面 → 執行 OCR → 對照原稿校對，再複製文字或下載 PDF。'],
+  all: ['全部工具', '顯示所有工具；也可切換任務，只留下相關設定。'],
 };
 export function installTasks(api) {
-  const {$} = api, key = 'shijian.task.v1'; let task = 'all';
+  const {$} = api, key = 'shijian.task.v1'; let task = 'capture';
   document.querySelector('.workspace').insertAdjacentHTML('beforebegin', `<section class="task-panel" aria-labelledby="task-title"><div class="task-heading"><h2 id="task-title">先選一種任務</h2><span>隨時切換，文件與設定都會保留</span></div><div id="task-options" class="task-options" role="group" aria-label="選擇工作任務"></div><p id="task-hint" class="field-hint" aria-live="polite"></p><button id="task-start" class="secondary" hidden></button></section>`);
   // Mark existing controls, including tools installed by other modules. Do not
   // duplicate buttons or change values: every path uses the original handlers.
@@ -28,7 +29,9 @@ export function installTasks(api) {
     $('task-start').disabled = !canStart();
   }
   function apply(value) {
-    task = Object.hasOwn(tasks, value) ? value : 'all';
+    task = Object.hasOwn(tasks, value) ? value : 'capture';
+    document.body.dataset.workflow = task;
+    if (task === 'all') document.querySelector('#image-output .image-advanced').open = true;
     for (const el of elements) el.classList.toggle('task-hidden', task !== 'all' && !el.dataset.tasks.split(' ').includes(task));
     for (const button of $('task-options').children) button.setAttribute('aria-pressed', String(button.dataset.task === task));
     $('task-hint').textContent = tasks[task][1];
@@ -44,6 +47,8 @@ export function installTasks(api) {
     else if (task === 'capture') api.openCrop(api.chosen()[0]);
     else $(task === 'organize' ? 'preview-pdf' : task === 'layout' ? 'free-layout' : 'ocr-start').click();
   };
-  try {const saved = localStorage.getItem(key); if (Object.hasOwn(tasks, saved)) task = saved;} catch { /* Use all tools when storage is unavailable. */ }
+  // Old default 'all' was saved even without an explicit choice. Move it once
+  // to the image workflow; subsequent explicit choices and other tasks survive.
+  try {const saved = localStorage.getItem(key), upgraded = localStorage.getItem('shijian.image-flow.v1'); if (Object.hasOwn(tasks, saved) && (saved !== 'all' || upgraded)) task = saved; localStorage.setItem('shijian.image-flow.v1', '1');} catch { /* The image workflow is usable without storage. */ }
   apply(task); return {refresh, select:apply, showAll: () => apply('all'), showText: () => {if(task!=='all')apply('text');document.querySelector('.ocr-settings').open=true;}};
 }

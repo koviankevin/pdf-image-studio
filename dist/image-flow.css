@@ -1,0 +1,36 @@
+.image-instructions{font-size:.875rem;line-height:1.8;color:var(--muted);margin:0 0 16px}
+#image-output>.output-divider{margin-top:0;padding-top:0;border-top:0;font-weight:700;color:var(--ink)}
+.image-advanced{margin:18px 0 10px;border-top:1px solid var(--line);padding-top:14px}
+.image-advanced>summary{cursor:pointer;color:var(--muted);font-size:.8125rem;line-height:1.8}
+.image-advanced .output-presets{margin:16px 0 0;padding:0;border:0}
+#image-status{margin:14px 0;overflow-wrap:anywhere}
+#image-safe-retry{margin:0 0 16px;white-space:normal}
+#image-results{scroll-margin-top:18px}
+.image-processing{display:flex;align-items:center;gap:14px;margin:12px 0}
+.image-processing progress{flex:1;min-width:0}
+.image-processing button{flex:none;width:auto}
+.image-result-help{font-size:.8125rem;color:var(--muted);line-height:1.8;margin:12px 0}
+.crop-output-options{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}
+.crop-output-options label{display:grid;gap:6px;font-size:.8125rem;line-height:1.6;color:var(--muted)}
+.crop-output-options select,.crop-output-options input{min-width:0;padding:10px 8px}
+#crop-output-settings{font-weight:600;color:var(--ink);margin:12px 0;overflow-wrap:anywhere}
+#crop-output-settings.error{color:#a22b2b}
+#crop-safe-size{white-space:normal;margin-bottom:12px}
+body[data-workflow="capture"] .image-import-settings,
+body[data-workflow="capture"] .page-actions:not(.page-edit-actions),
+body[data-workflow="capture"] .page-edit-actions button:nth-child(n+3){display:none}
+body[data-workflow="capture"] .editor-toolbar>.move-group,
+body[data-workflow="capture"] .editor-toolbar>button:not(#select-all):not(#select-none),
+body[data-workflow="capture"] #editor-controls>.field-hint{display:none}
+body[data-workflow="capture"] #quick-actions{position:static;transform:none;width:min(620px,calc(100% - 32px));margin:22px auto;box-shadow:none}
+body[data-workflow="capture"].has-quick-actions{padding-bottom:0}
+body[data-workflow="capture"] .toast{bottom:24px}
+body[data-workflow="capture"] .quick-buttons #quick-images{background:var(--blue);border-color:var(--blue);color:white}
+body[data-workflow="capture"] #output-step>h2{margin-bottom:14px}
+body[data-workflow="capture"] #page-grid .page-thumb{cursor:crosshair}
+@media(max-width:480px){
+ .crop-output-options{grid-template-columns:minmax(0,1fr)}
+ .image-results-header{align-items:flex-start;flex-wrap:wrap}
+ .image-processing{flex-wrap:wrap}
+ .image-processing button{width:100%}
+}
