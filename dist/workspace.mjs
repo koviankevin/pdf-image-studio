@@ -1,29 +1,29 @@
-import {installToolHub} from './tool-hub.mjs?v=20261111-images';
-import {pdfCanvasContext} from './pdf-canvas.mjs?v=20261111-images';
-import {installProductShell} from './product-tools.mjs?v=20261111-images';
-import {installTasks} from './task-tools.mjs?v=20261111-images';
-import {installCompare} from './compare-tools.mjs?v=20261111-images';
-import {installTemplates} from './template-tools.mjs?v=20261111-images';
+import {installToolHub} from './tool-hub.mjs?v=20261213-close';
+import {pdfCanvasContext} from './pdf-canvas.mjs?v=20261213-close';
+import {installProductShell} from './product-tools.mjs?v=20261213-close';
+import {installTasks} from './task-tools.mjs?v=20261213-close';
+import {installCompare} from './compare-tools.mjs?v=20261213-close';
+import {installTemplates} from './template-tools.mjs?v=20261213-close';
 import * as pdfjs from './vendor/pdfjs/pdf.mjs';
 import {PDFDocument} from './vendor/pdf-lib/pdf-lib.mjs';
 import {zipSync} from './vendor/fflate/fflate.mjs';
 import {parsePages,withDensity,dimensions} from './utils.mjs';
-import {movePages,assemblePdf,viewportCrop} from './editor-core.mjs?v=20261111-images';
-import {installPageTools} from './page-tools.mjs?v=20261111-images';
-import {installAnnotations} from './annotation-tools.mjs?v=20261111-images';
-import {installOcr} from './ocr-tools.mjs?v=20261111-images';
-import {imageToPdf} from './document-model.mjs?v=20261111-images';
-import {installImposition} from './imposition-tools.mjs?v=20261111-images';
-import {installWorkflow} from './workflow-tools.mjs?v=20261111-images';
-import {installPdfProof} from './pdf-proof.mjs?v=20261111-images';
-import {installFreeLayout} from './free-layout-tools.mjs?v=20261111-images';
-import {installAutosave} from './autosave-tools.mjs?v=20261111-images';
-import {installProjects} from './project-tools.mjs?v=20261111-images';
-import {embeddedDocument,installDocumentTabs} from './document-tabs.mjs?v=20261111-images';
-import {installDocumentSearch} from './document-search.mjs?v=20261111-images';
-import {installPageOperations} from './page-operations.mjs?v=20261111-images';
-import {installShortcuts} from './keyboard-shortcuts.mjs?v=20261111-images';
-import {validateFreeLayout} from './free-layout-core.mjs?v=20261111-images';
+import {movePages,assemblePdf,viewportCrop} from './editor-core.mjs?v=20261213-close';
+import {installPageTools} from './page-tools.mjs?v=20261213-close';
+import {installAnnotations} from './annotation-tools.mjs?v=20261213-close';
+import {installOcr} from './ocr-tools.mjs?v=20261213-close';
+import {imageToPdf} from './document-model.mjs?v=20261213-close';
+import {installImposition} from './imposition-tools.mjs?v=20261213-close';
+import {installWorkflow} from './workflow-tools.mjs?v=20261213-close';
+import {installPdfProof} from './pdf-proof.mjs?v=20261213-close';
+import {installFreeLayout} from './free-layout-tools.mjs?v=20261213-close';
+import {installAutosave} from './autosave-tools.mjs?v=20261213-close';
+import {installProjects} from './project-tools.mjs?v=20261213-close';
+import {embeddedDocument,installDocumentTabs} from './document-tabs.mjs?v=20261213-close';
+import {installDocumentSearch} from './document-search.mjs?v=20261213-close';
+import {installPageOperations} from './page-operations.mjs?v=20261213-close';
+import {installShortcuts} from './keyboard-shortcuts.mjs?v=20261213-close';
+import {validateFreeLayout} from './free-layout-core.mjs?v=20261213-close';
 
 pdfjs.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdfjs/pdf.worker.mjs',import.meta.url).href;
 const $=id=>document.getElementById(id);
@@ -123,7 +123,7 @@ async function getTextPage(source,record){
   let marks=nativeAnnotations.get(record.annotations);if(!marks){marks=record.annotations.filter(m=>m.type==='native');nativeAnnotations.set(record.annotations,marks);}
   const prepared=await editedSource(source,record.index,{...record,annotations:marks});return getSourcePage(prepared.source,prepared.index);
 }
-async function inspectNativeText(source,index){const {inspectNativeText}=await import('./native-text-analysis.mjs?v=20261111-images');return inspectNativeText(source.doc.getPage(index),await getSourcePage(source,index));}
+async function inspectNativeText(source,index){const {inspectNativeText}=await import('./native-text-analysis.mjs?v=20261213-close');return inspectNativeText(source.doc.getPage(index),await getSourcePage(source,index));}
 async function renderBlob(source,index,dpi,type='png',thumbnail=false,edit={},options={}){
   const signal=options.signal;signal?.throwIfAborted();const prepared=await editedSource(source,index,edit,options);({source,index}=prepared);
   let page,canvas,localRender;const abort=()=>localRender?.cancel();signal?.addEventListener('abort',abort,{once:true});
@@ -188,7 +188,8 @@ function redo(){if(busy||!future.length)return;history.push({pages:[...pages],se
 $('undo').onclick=undo;$('redo').onclick=redo;
 function duplicatePages(){if(busy||!chosen().length)return;if(pages.length+chosen().length>MAX_PAGES){status('工作區最多 500 頁。',true);return;}snapshot();const copies=[];pages=pages.flatMap(page=>{if(!selected.has(page.id))return[page];const copy={...structuredClone(page),id:crypto.randomUUID()};copies.push(copy.id);return[page,copy];});selected=new Set(copies);changed();status(`已複製 ${copies.length} 頁，可復原。`);}
 
-$('reset').onclick=async()=>{if(busy)return;setBusy(true);freeLayoutTools?.clear();clearResults();for(const url of thumbnailUrls)URL.revokeObjectURL(url);thumbnailUrls.clear();await Promise.all([...sourceDisposals,...[...sources.values()].map(s=>s.task.destroy().catch(()=>{}))]);await Promise.all([...annotationTasks].map(t=>t.destroy().catch(()=>{})));annotationTasks.clear();annotationCache=new Map();pages=[];selected.clear();sources.clear();history=[];future=[];serial=0;$('pages').value='';drawSources();drawPages();workflowTools?.clear();const cleared=await autosaveTools?.clear();status(cleared===false?'已清空畫面，但本機草稿尚未刪除，請在自動儲存區重試。':'已清空工作區與本機草稿。',cleared===false);setBusy(false);};
+async function releaseWorkspace(){freeLayoutTools?.clear();clearResults();for(const url of thumbnailUrls)URL.revokeObjectURL(url);thumbnailUrls.clear();await Promise.all([...sourceDisposals,...[...sources.values()].map(s=>s.task.destroy().catch(()=>{}))]);await Promise.all([...annotationTasks].map(t=>t.destroy().catch(()=>{})));annotationTasks.clear();annotationCache=new Map();pages=[];selected.clear();sources.clear();history=[];future=[];serial=0;$('pages').value='';drawSources();drawPages();workflowTools?.clear();}
+$('reset').onclick=async()=>{if(busy)return;setBusy(true);await releaseWorkspace();const cleared=await autosaveTools?.clear();status(cleared===false?'已清空畫面，但本機草稿尚未刪除，請在自動儲存區重試。':'已清空工作區與本機草稿。',cleared===false);setBusy(false);};
 function download(blob,name){
   // WebKit may treat an iframe's blob link as frame navigation instead of a download.
   if(embedded){embedded.host.download(blob,name);return;}
@@ -350,6 +351,7 @@ documentTabs=installDocumentTabs({
   autosaveEnabled:()=>autosaveTools.isEnabled(),
   needsWarning:()=>autosaveTools.needsWarning(workflowTools.hasPending()),
   copy:copyDocumentPages,paste:pasteDocumentPages,
+  async dispose(){setBusy(true);await releaseWorkspace();},
   async importFile(file){
     $('output-name').value=file.name.replace(/\.pdf$/i,'').slice(0,100);
     await addFiles([file]);
@@ -367,5 +369,5 @@ documentTabs=installDocumentTabs({
     return true;
   },
 });
-setBusy(true);await autosaveTools.init();if(!projectTools.isNavigating()&&!document.querySelector('dialog[open]'))setBusy(false);
+setBusy(true);if(documentTabs.primaryClosed())autosaveTools.navigate();else{await autosaveTools.init();if(!projectTools.isNavigating()&&!document.querySelector('dialog[open]'))setBusy(false);}
 documentTabs.ready();

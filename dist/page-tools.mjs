@@ -1,6 +1,6 @@
-import {imageOutputPlan} from './image-sizing.mjs?v=20261111-images';
-import {cropTargets,batchCropEdits} from './batch-crop.mjs?v=20261111-images';
-import {parseSplitRanges,assemblePdf,viewportCrop,selectionToCrop} from './editor-core.mjs?v=20261111-images';
+import {imageOutputPlan} from './image-sizing.mjs?v=20261213-close';
+import {cropTargets,batchCropEdits} from './batch-crop.mjs?v=20261213-close';
+import {parseSplitRanges,assemblePdf,viewportCrop,selectionToCrop} from './editor-core.mjs?v=20261213-close';
 import {zipSync} from './vendor/fflate/fflate.mjs';
 
 export function installPageTools(api){

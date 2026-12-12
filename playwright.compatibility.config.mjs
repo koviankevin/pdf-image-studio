@@ -25,6 +25,7 @@ export default defineConfig(regression, {
     'browser/pdf-inspection.spec.mjs',
     'browser/tool-coverage.spec.mjs',
     'browser/document-tabs.spec.mjs',
+    'browser/document-close.spec.mjs',
     'compatibility/*.spec.mjs',
   ],
   // Each test owns its browser context and worker-scoped local server.

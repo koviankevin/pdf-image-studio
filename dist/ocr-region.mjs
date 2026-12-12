@@ -1,4 +1,4 @@
-import {multiply,transformPoint} from './document-model.mjs?v=20261111-images';
+import {multiply,transformPoint} from './document-model.mjs?v=20261213-close';
 
 function lineBounds(line,matrix){
   const corners=[[line.x,line.y],[line.x+line.width,line.y],[line.x,line.y+line.height],[line.x+line.width,line.y+line.height]].map(point=>transformPoint(matrix,...point));

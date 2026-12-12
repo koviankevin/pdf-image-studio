@@ -1,6 +1,6 @@
-import {nativeOcrLines} from './native-stream.mjs?v=20261111-images';
-import {ocrLineVisible} from './ocr-region.mjs?v=20261111-images';
-import {textItemBounds} from './text-geometry.mjs?v=20261111-images';
+import {nativeOcrLines} from './native-stream.mjs?v=20261213-close';
+import {ocrLineVisible} from './ocr-region.mjs?v=20261213-close';
+import {textItemBounds} from './text-geometry.mjs?v=20261213-close';
 const normalize=text=>text.normalize('NFKC').toLocaleLowerCase().replace(/\s+/g,'');
 export function installDocumentSearch(api){
   const {$}=api;

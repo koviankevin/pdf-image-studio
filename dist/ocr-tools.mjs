@@ -1,7 +1,7 @@
-import {nativeOcrLines} from './native-stream.mjs?v=20261111-images';
-import {mergeRegionLines} from './ocr-region.mjs?v=20261111-images';
-import {textItemBounds} from './text-geometry.mjs?v=20261111-images';
-import {inverse,multiply,transformPoint} from './document-model.mjs?v=20261111-images';
+import {nativeOcrLines} from './native-stream.mjs?v=20261213-close';
+import {mergeRegionLines} from './ocr-region.mjs?v=20261213-close';
+import {textItemBounds} from './text-geometry.mjs?v=20261213-close';
+import {inverse,multiply,transformPoint} from './document-model.mjs?v=20261213-close';
 import {recognizeTwoColumns} from './ocr-columns.mjs';
 
 export function installOcr(api){
