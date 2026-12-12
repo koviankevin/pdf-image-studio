@@ -95,3 +95,11 @@ test('refreshing the workspace list cannot overwrite a name being typed',{tag:'@
   await page.locator('#project-panel summary').click();await expect.poll(()=>page.evaluate(()=>window.catalogListHeld)).toBe(true);await page.locator('#project-name').fill('正在輸入的新名稱');await page.evaluate(async()=>{releaseCatalogList();await new Promise(resolve=>setTimeout(resolve,0));});
   await expect(page.locator('#project-name')).toHaveValue('正在輸入的新名稱');await page.locator('#project-rename').click();await expect(page.locator('#project-current')).toContainText('正在輸入的新名稱');
 });
+
+test('closing an exported document saves it even before the first automatic save',{tag:'@compatibility'},async({page})=>{
+  await page.addInitScript(()=>{const original=setTimeout;window.setTimeout=(callback,delay,...args)=>original(callback?.name==='flush'?()=>{}:callback,delay,...args);});
+  await loadPrimary(page);await downloadBytes(page,page.locator('#export-pdf'));
+  const storedPages=()=>page.evaluate(async()=>{const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('shijian.workspace.v1');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});try{return await new Promise((resolve,reject)=>{const r=db.transaction('state','readonly').objectStore('state').get('current');r.onsuccess=()=>resolve(r.result?.project?.pages?.length??0);r.onerror=()=>reject(r.error);});}finally{db.close();}});
+  expect(await storedPages()).toBe(0);await page.getByRole('button',{name:'關閉 影片示範測試文件 分頁',exact:true}).click();await expect(page.locator('#document-empty')).toBeVisible();expect(await storedPages()).toBe(2);
+  await page.locator('#return-document-workspace').click();await expect(page.locator('#page-count')).toHaveText('2');
+});

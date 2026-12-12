@@ -4,7 +4,7 @@
   "canonicalization": "utf8-lf-binary-raw",
   "date": "2026-12-13",
   "channel": "stable",
-  "buildId": "8486a8d3228dc17542d696b8d9d38d36561fb4c08d93b6f3e98b7ec80bfd35f6",
+  "buildId": "3823d1fb143d575a11709d3b93d5a30ba96b069b159b78484ec824e51d8a29de",
   "files": 283,
   "assets": [
     {
@@ -1419,8 +1419,8 @@
     },
     {
       "file": "workspace.mjs",
-      "size": 47106,
-      "sha256": "12221d676dbd4ea9c333dcd5dd78359ce81ae2975efd339c72c9c0ce7ba528b7"
+      "size": 47149,
+      "sha256": "553a62314e8af4a0002eb10e267271a87e639e600465f28d2c26900bc0dbc8d5"
     }
   ]
 }

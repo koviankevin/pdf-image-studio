@@ -358,7 +358,7 @@ documentTabs=installDocumentTabs({
   },
   async close(){
     if(autosaveTools.isEnabled()){
-      if(autosaveTools.needsWarning(workflowTools.hasPending())){
+      if(pages.length||freeLayoutTools.isCreated()||autosaveTools.needsWarning(workflowTools.hasPending())){
         setBusy(true);
         try{await autosaveTools.saveNow(true);}
         catch(error){setBusy(false);throw error;}
