@@ -4,7 +4,7 @@
   "canonicalization": "utf8-lf-binary-raw",
   "date": "2026-12-13",
   "channel": "stable",
-  "buildId": "ba4fbb8cd11449651b809f6c4a0bc477417dbc6a4a2e27fa7156ac03e54d7478",
+  "buildId": "8486a8d3228dc17542d696b8d9d38d36561fb4c08d93b6f3e98b7ec80bfd35f6",
   "files": 283,
   "assets": [
     {
@@ -229,8 +229,8 @@
     },
     {
       "file": "project-tools.mjs",
-      "size": 8805,
-      "sha256": "7ef7e8942aa9d685a3b9a5663121048de68fa8dadf90d06f98310efc6f5b334c"
+      "size": 8992,
+      "sha256": "7cc7e3e67263f1f6a175002f4136b00db3593da7e7a78549da28767c785d6d22"
     },
     {
       "file": "replacement-core.mjs",

@@ -88,3 +88,10 @@ test('closing and reopening a layout-only first document preserves its A4 output
   await page.locator('#free-layout').click();await expect(page.locator('#free-preview')).toBeEnabled();await expect(page.locator('#free-sheet')).toContainText('關閉保留版面');await page.locator('#free-preview').click();await expect(page.locator('#proof-download')).toBeEnabled();
   expect(await inspectPdf(page,await downloadBytes(page,page.locator('#proof-download')))).toEqual(before);
 });
+
+test('refreshing the workspace list cannot overwrite a name being typed',{tag:'@compatibility'},async({page})=>{
+  await loadPrimary(page);await expect(page.locator('#autosave-status')).toContainText('已儲存');await page.locator('#project-panel summary').click();await expect(page.locator('#project-panel')).not.toHaveAttribute('open','');
+  await page.evaluate(()=>{const descriptor=Object.getOwnPropertyDescriptor(IDBTransaction.prototype,'oncomplete');let held=false;Object.defineProperty(IDBTransaction.prototype,'oncomplete',{...descriptor,set(callback){const tx=this,hold=!held&&tx.mode==='readonly'&&tx.objectStoreNames.contains('catalog');if(hold)held=true;descriptor.set.call(tx,function(event){if(hold){window.catalogListHeld=true;window.releaseCatalogList=()=>callback.call(tx,event);}else callback.call(tx,event);});}});});
+  await page.locator('#project-panel summary').click();await expect.poll(()=>page.evaluate(()=>window.catalogListHeld)).toBe(true);await page.locator('#project-name').fill('正在輸入的新名稱');await page.evaluate(async()=>{releaseCatalogList();await new Promise(resolve=>setTimeout(resolve,0));});
+  await expect(page.locator('#project-name')).toHaveValue('正在輸入的新名稱');await page.locator('#project-rename').click();await expect(page.locator('#project-current')).toContainText('正在輸入的新名稱');
+});

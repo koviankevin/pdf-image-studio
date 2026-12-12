@@ -6,7 +6,7 @@ import {inspectStoredWorkspace} from './storage-summary.mjs?v=20261213-close';
 export async function installProjects(api){
   const {$}=api;
   document.querySelector('.settings').insertAdjacentHTML('afterbegin',`<section class="step project-panel"><details id="project-panel"><summary>工作區與專案備份<span id="project-badge" class="project-badge"></span></summary><p id="project-current" class="field-hint"></p><label class="field-label" for="project-name">目前工作區名稱</label><input id="project-name" maxlength="80" value="原有工作區"><button id="project-rename" class="secondary full">儲存名稱</button><label class="field-label" for="project-list">已保存的工作區</label><select id="project-list"></select><div class="free-pair"><button id="project-open" class="secondary">開啟選取</button><button id="project-new" class="secondary">新增工作區</button></div><button id="project-delete" class="secondary danger full">刪除選取工作區</button><div class="free-pair"><button id="project-backup" class="secondary">下載專案備份</button><button id="project-import" class="secondary">匯入專案備份</button></div><input id="project-file" type="file" accept=".shijian,.zip" hidden><p class="field-hint">切換前會儲存目前工作區。專案備份可在另一台電腦繼續編輯，包含文件與草稿，未加密且不含原 PDF 密碼。關閉自動儲存只清除目前工作區的草稿。</p><p id="project-status" class="field-hint" role="status"></p></details></section>`);
-  let catalog,active='legacy',working=false,navigating=false,items=[];
+  let catalog,active='legacy',working=false,navigating=false,items=[],renderedName;
   const embedded=api.embeddedDocument;
   $('project-open').parentElement.insertAdjacentHTML('afterend','<button id="project-open-tab" class="secondary full">在文件分頁開啟</button>');
   $('project-open').hidden=$('project-new').hidden=!!embedded;
@@ -18,7 +18,7 @@ export async function installProjects(api){
     $('project-open-tab').disabled ||= !api.documentTabs()||$('project-list').value===active;
     $('project-delete').disabled ||= $('project-list').value===active;
   }
-  async function list(){const value=await catalog.read();items=value.projects;const selected=$('project-list').value||active;$('project-list').replaceChildren();for(const item of items){const option=new Option(`${item.name}${item.id===active?'（目前）':''}`,item.id);$('project-list').add(option);}$('project-list').value=items.some(p=>p.id===selected)?selected:active;const current=items.find(p=>p.id===active);$('project-name').value=current?.name||'工作區';$('project-badge').textContent=current?.name||'工作區';$('project-current').textContent=`目前：${current?.name||'工作區'} · ${items.length} / 20 個工作區`;refresh();}
+  async function list(resetName=false){const value=await catalog.read();items=value.projects;const selected=$('project-list').value||active;$('project-list').replaceChildren();for(const item of items){const option=new Option(`${item.name}${item.id===active?'（目前）':''}`,item.id);$('project-list').add(option);}$('project-list').value=items.some(p=>p.id===selected)?selected:active;const current=items.find(p=>p.id===active);const currentName=current?.name||'工作區',nameDraft=renderedName!==undefined&&$('project-name').value!==renderedName;if(resetName||!nameDraft)$('project-name').value=currentName;renderedName=currentName;$('project-badge').textContent=current?.name||'工作區';$('project-current').textContent=`目前：${current?.name||'工作區'} · ${items.length} / 20 個工作區`;refresh();}
   async function perform(action){if(working||api.isBusy())return false;working=true;api.setBusy(true);refresh();try{return await action();}catch(error){say(error.message,true);return false;}finally{if(!navigating){working=false;api.setBusy(false);refresh();}}}
   function reloadCurrent(){navigating=true;api.autosave()?.navigate();location.reload();}
   async function switchTo(id,name){if(embedded){await api.documentTabs().open(id,name);return;}await catalog.activate(id);reloadCurrent();}
@@ -31,7 +31,7 @@ export async function installProjects(api){
   }catch(error){catalog?.close();catalog=null;active=null;say(`工作區清單暫時無法使用：${error.message}。本次無法自動儲存，請下載文件或專案備份。`,true);}
   $('project-list').onchange=refresh;
   $('project-panel').addEventListener('toggle',()=>{if(catalog&&$('project-panel').open&&!working)void list().catch(error=>say(error.message,true));});
-  $('project-rename').onclick=()=>perform(async()=>{await catalog.rename(active,$('project-name').value);await list();api.documentTabs()?.refresh();say('工作區名稱已儲存。');});
+  $('project-rename').onclick=()=>perform(async()=>{await catalog.rename(active,$('project-name').value);await list(true);api.documentTabs()?.refresh();say('工作區名稱已儲存。');});
   $('project-new').onclick=()=>perform(async()=>{await api.autosave().saveNow(true);const id=await catalog.add('未命名工作區');await switchTo(id);});
   $('project-open').onclick=()=>perform(async()=>{const id=$('project-list').value;await api.autosave().saveNow(true);await catalog.touch(active);await switchTo(id);});
   $('project-open-tab').onclick=()=>perform(async()=>{const item=items.find(item=>item.id===$('project-list').value&&!item.deleting);if(!item)return;if(!api.autosave().isEnabled()&&!api.documentTabs().has(item.id))throw Error('請先啟用自動儲存，以讀取已保存的工作區。');await api.documentTabs().open(item.id,item.name);});
