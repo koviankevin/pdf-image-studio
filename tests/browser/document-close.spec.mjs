@@ -84,7 +84,7 @@ test('image processing must stop before the first document can close',async({pag
 test('closing and reopening a layout-only first document preserves its A4 output',async({page})=>{
   await loadPrimary(page);await page.locator('#free-layout').click();await expect(page.locator('#free-preview')).toBeEnabled();await page.locator('#free-add-title').click();await page.locator('#free-text').fill('關閉保留版面');await page.locator('#free-text').blur();
   await page.locator('#free-preview').click();await expect(page.locator('#proof-download')).toBeEnabled();const before=await inspectPdf(page,await downloadBytes(page,page.locator('#proof-download')));await page.locator('#proof-close').click();await page.locator('#free-close').click();
-  await page.locator('#delete-selected').click();await expect(page.locator('#page-count')).toHaveText('0');
+  await confirmWorkspace(page,'#delete-selected');await expect(page.locator('#page-count')).toHaveText('0');
   await page.getByRole('button',{name:'關閉 影片示範測試文件 分頁',exact:true}).click();await expect(page.locator('#document-empty')).toBeVisible();await page.locator('#return-document-workspace').click();await expect(page.locator('#file-input')).toBeEnabled();await expect(page.locator('#page-count')).toHaveText('0');
   await page.locator('#free-layout').click();await expect(page.locator('#free-preview')).toBeEnabled();await expect(page.locator('#free-sheet')).toContainText('關閉保留版面');await page.locator('#free-preview').click();await expect(page.locator('#proof-download')).toBeEnabled();
   expect(await inspectPdf(page,await downloadBytes(page,page.locator('#proof-download')))).toEqual(before);

@@ -151,6 +151,14 @@ test('edit thumbnail opens original text and focuses the selected line',async({p
   await expect(page.locator('#mark-native-list')).toContainText('已選取');
   await expect(page.locator('#mark-save')).toBeInViewport();
   await page.screenshot({path:test.info().outputPath('native-mobile.png')});
+  const original=await page.locator('#mark-text').inputValue();
+  await page.locator('#mark-text').fill('The text does not fit. '.repeat(25));
+  await expect(page.locator('#mark-save')).toBeDisabled();
+  await expect(page.locator('#mark-replacement-status')).toContainText('超出');
+  await expect(page.locator('#mark-replacement-status')).toBeInViewport();
+  await page.screenshot({path:test.info().outputPath('overflow-mobile.png')});
+  await page.locator('#mark-text').fill(original);
+  await expect(page.locator('#mark-save')).toBeEnabled();
   await page.locator('#mark-close').click();
 });
 

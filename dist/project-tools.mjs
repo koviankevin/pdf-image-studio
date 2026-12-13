@@ -1,7 +1,7 @@
-import {openProjectCatalog,projectDB} from './project-catalog.mjs?v=20261213-workspace';
-import {openDraftStore} from './draft-store.mjs?v=20261213-workspace';
-import {packProject,unpackProject} from './project-files.mjs?v=20261213-workspace';
-import {inspectStoredWorkspace} from './storage-summary.mjs?v=20261213-workspace';
+import {openProjectCatalog,projectDB} from './project-catalog.mjs?v=20261213-selection';
+import {openDraftStore} from './draft-store.mjs?v=20261213-selection';
+import {packProject,unpackProject} from './project-files.mjs?v=20261213-selection';
+import {inspectStoredWorkspace} from './storage-summary.mjs?v=20261213-selection';
 
 export async function installProjects(api){
   const {$}=api;
@@ -21,7 +21,20 @@ export async function installProjects(api){
   async function list(resetName=false){const value=await catalog.read();items=value.projects;const selected=$('project-list').value||active;$('project-list').replaceChildren();for(const item of items){const option=new Option(`${item.name}${item.id===active?'（目前）':''}`,item.id);$('project-list').add(option);}$('project-list').value=items.some(p=>p.id===selected)?selected:active;const current=items.find(p=>p.id===active);const currentName=current?.name||'工作區',nameDraft=renderedName!==undefined&&$('project-name').value!==renderedName;if(resetName||!nameDraft)$('project-name').value=currentName;renderedName=currentName;$('project-badge').textContent=current?.name||'工作區';$('project-current').textContent=`目前：${current?.name||'工作區'} · ${items.length} / 20 個工作區`;refresh();}
   async function perform(action){if(working||api.isBusy())return false;working=true;api.setBusy(true);refresh();try{return await action();}catch(error){say(error.message,true);return false;}finally{if(!navigating){working=false;api.setBusy(false);refresh();}}}
   function reloadCurrent(){navigating=true;api.autosave()?.navigate();location.reload();}
-  async function switchTo(id,name){if(embedded){await api.documentTabs().open(id,name);return;}await catalog.activate(id);reloadCurrent();}
+  function canSwitch(id){
+    if (embedded || !api.documentTabs().multiple() || api.documentTabs().checkSwitch(id)) return true;
+    say('已取消切換，所有文件都保留在原分頁。');
+    return false;
+  }
+  async function switchTo(id,name){
+    if(embedded || api.documentTabs().multiple()){
+      await list();
+      await api.documentTabs().open(id,name ?? items.find(item=>item.id===id)?.name);
+      return;
+    }
+    await catalog.activate(id);
+    reloadCurrent();
+  }
   try{
     catalog=await openProjectCatalog();
     for(let attempt=0;attempt<3;attempt++){
@@ -32,8 +45,8 @@ export async function installProjects(api){
   $('project-list').onchange=refresh;
   $('project-panel').addEventListener('toggle',()=>{if(catalog&&$('project-panel').open&&!working)void list().catch(error=>say(error.message,true));});
   $('project-rename').onclick=()=>perform(async()=>{await catalog.rename(active,$('project-name').value);await list(true);api.documentTabs()?.refresh();say('工作區名稱已儲存。');});
-  $('project-new').onclick=()=>perform(async()=>{await api.autosave().saveNow(true);const id=await catalog.add('未命名工作區');await switchTo(id);});
-  $('project-open').onclick=()=>perform(async()=>{const id=$('project-list').value;await api.autosave().saveNow(true);await catalog.touch(active);await switchTo(id);});
+  $('project-new').onclick=()=>perform(async()=>{if(!canSwitch())return;await api.autosave().saveNow(true);const id=await catalog.add('未命名工作區');await switchTo(id);});
+  $('project-open').onclick=()=>perform(async()=>{const id=$('project-list').value;if(!canSwitch(id))return;await api.autosave().saveNow(true);await catalog.touch(active);await switchTo(id);});
   $('project-open-tab').onclick=()=>perform(async()=>{const item=items.find(item=>item.id===$('project-list').value&&!item.deleting);if(!item)return;if(!api.autosave().isEnabled()&&!api.documentTabs().has(item.id))throw Error('請先啟用自動儲存，以讀取已保存的工作區。');await api.documentTabs().open(item.id,item.name);});
   function deleteWorkspace(id){return perform(async()=>{const value=await catalog.read(),item=value.projects.find(p=>p.id===id);if(!item||item.id===active)return false;if(api.documentTabs()?.has(id))throw Error('請先關閉這份文件的分頁。');if(!confirm(`刪除「${item.name}」及其本機文件？這個動作無法復原，請先確認已下載需要的備份。`))return null;await catalog.remove(item.id);await list();say('已刪除選取的工作區。');return true;});}
   async function backupWorkspace(id=active){return perform(async()=>{
@@ -47,6 +60,7 @@ export async function installProjects(api){
   $('project-backup').onclick=()=>backupWorkspace();
   $('project-import').onclick=()=>$('project-file').click();
   $('project-file').onchange=()=>{const file=$('project-file').files[0];if(!file)return;void perform(async()=>{
+    if(!canSwitch())return;
     say('正在檢查專案備份…');const value=await unpackProject(file);await api.validateProject(value);
     await api.autosave().saveNow(true);const id=await catalog.add(value.name),store=await openDraftStore(globalThis.indexedDB,projectDB(id));
     try{await store.write(0,value.project,value.documents,value.assets);}catch(error){store.close();await catalog.remove(id);throw error;}finally{store.close();}
@@ -55,6 +69,11 @@ export async function installProjects(api){
   refresh();return {databaseName:catalog?projectDB(active):null,refresh,active,reloadCurrent,backupWorkspace,deleteWorkspace,
     name:()=>items.find(item=>item.id===active)?.name,
     create:catalog?async name=>{const id=await catalog.add(name);await list();return id;}:null,
+    async discardFailed(id){
+      if (!catalog || id===active || api.documentTabs().has(id)) return;
+      const stored=await inspectStoredWorkspace(projectDB(id));
+      if (!stored.hasDraft) {await catalog.remove(id);await list();}
+    },
     async storageList(){if(!catalog)throw Error('工作區清單目前無法使用，仍可從原工具下載目前文件或備份。');const value=await catalog.read(),rows=[];for(const item of value.projects){try{rows.push({...item,current:item.id===active,...await inspectStoredWorkspace(projectDB(item.id))});}catch(error){rows.push({...item,current:item.id===active,error:'無法讀取這個工作區的儲存資訊，原資料已保留。'});}}return rows;},
     isNavigating:()=>navigating,async verifyActive(){if(!catalog)return false;const value=await catalog.read();return value.projects.some(item=>item.id===active&&!item.deleting);}};
 }

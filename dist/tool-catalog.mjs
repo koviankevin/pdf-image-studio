@@ -1,6 +1,6 @@
 export const toolGroups={files:'加入與保存',pages:'頁面整理',edit:'文字編輯與辨識',capture:'圖片與截圖',layout:'A4 排版',support:'說明與檢查'};
 export const toolCatalog=[
- {id:'import',task:'organize',keywords:'合併 PDF 合併檔案',probe:'#file-input',label:'加入 PDF／圖片',group:'files',description:'多檔加入、圖片轉 PDF；加密 PDF 會提示輸入密碼。',selector:'#dropzone',tests:['multi-pdf.spec.mjs','tool-coverage.spec.mjs','autosave.spec.mjs']},
+ {id:'import',keywords:'合併 PDF 合併檔案',probe:'#file-input',label:'加入 PDF／圖片',group:'files',description:'多檔加入、圖片轉 PDF；加密 PDF 會提示輸入密碼。',selector:'#dropzone',tests:['multi-pdf.spec.mjs','tool-coverage.spec.mjs','autosave.spec.mjs']},
  {id:'document-open',probe:'#document-files',keywords:'文件分頁 開啟分頁',label:'分開開啟 PDF',group:'files',description:'每份 PDF 各開一個分頁。要合併請使用「加入 PDF／圖片」。',selector:'#open-document-files',tests:['document-tabs.spec.mjs']},
  {id:'image-import',task:'organize',probe:'#image-page-size',label:'圖片轉 PDF 設定',group:'files',description:'A4 或原尺寸、方向與留白，套用於接著加入的圖片。',selector:'.image-import-settings',tests:['tool-coverage.spec.mjs']},
  {id:'workspaces',probe:'#project-new',keywords:'專案 匯入 還原 備份 另存專案',label:'工作區與專案備份',group:'files',description:'新增、切換工作區；下載或匯入專案接續編輯。',selector:'#project-panel',tests:['productivity.spec.mjs','productivity-regression.spec.mjs']},

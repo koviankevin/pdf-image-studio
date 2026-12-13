@@ -134,3 +134,11 @@ body[data-workflow="capture"].has-quick-actions .task-panel #tool-catalog>summar
   body[data-workflow="capture"].has-quick-actions #image-output { margin-top:6px; }
   body[data-workflow="capture"].has-quick-actions .task-heading span { display:none; }
 }
+
+#mark-replacement-status:empty { display:none; }
+#mark-replacement-status.error { margin:6px 0; color:#9f342b; }
+#selection-actions:not([hidden]) { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+#selection-actions button { flex:1 1 auto; min-height:44px; }
+#range-notice { margin:8px 0; font-size:.88rem; }
+#range-notice:empty { display:none; }
+#range-notice.error { color:#9f342b; }

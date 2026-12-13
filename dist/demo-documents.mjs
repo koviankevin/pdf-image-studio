@@ -1,5 +1,5 @@
 import {PDFDocument,rgb} from './vendor/pdf-lib/pdf-lib.mjs';
-import {embedChineseFont} from './document-model.mjs?v=20261213-workspace';
+import {embedChineseFont} from './document-model.mjs?v=20261213-selection';
 import {checkpoint} from './cancellation.mjs';
 
 export async function createDemoDocuments(kind,{signal}={}){

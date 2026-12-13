@@ -1,4 +1,4 @@
-import {openDraftStore, validateDraft, validateDraftMetadata, DraftConflict} from './draft-store.mjs?v=20261213-workspace';
+import {openDraftStore, validateDraft, validateDraftMetadata, DraftConflict} from './draft-store.mjs?v=20261213-selection';
 
 export function installAutosave(api) {
   const {$} = api, legacy = 'shijian.autosave.enabled', preference = legacy + '.' + api.databaseName;
@@ -11,7 +11,9 @@ export function installAutosave(api) {
   // A deliberate deletion lasts through tab switches, exports and implicit close.
   let deletedContent = null;
   function content(project) {
-    const {receipts, selected, ...document} = project;
+    const {receipts, selected, editor, ...document} = project;
+    // Dialog visibility and focus alone must not recreate a deliberately removed draft.
+    if (editor && api.hasEditorDraft()) document.editor = editor;
     return JSON.stringify(document);
   }
   function stillDeleted(project) {

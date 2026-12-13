@@ -34,7 +34,26 @@ export function installTasks(api) {
   start.insertAdjacentHTML('beforebegin','<button id="task-impose" class="primary" hidden>多頁拼成一張 A4</button>');
   $('task-impose').onclick = () => $('impose-pdf').click();
   $('convert').insertAdjacentHTML('beforebegin','<div id="image-scope"><span></span><button class="secondary" type="button">選擇頁面</button></div>');
+  $('editor-controls').insertAdjacentHTML('beforeend', `<div id="selection-actions" hidden>
+    <button type="button" id="convert-selected" class="primary"></button>
+    <button type="button" id="return-results" class="secondary" hidden>回到圖片結果</button>
+  </div>`);
+  $('convert-selected').onclick = () => $('convert').click();
+  const results = $('image-results');
+  function placeResults() {
+    if (task === 'capture' && results.nextElementSibling !== $('page-grid')) $('page-grid').before(results);
+  }
+  $('return-results').onclick = () => {
+    placeResults();
+    $('return-results').hidden = true;
+    results.scrollIntoView({block:'start'});
+    $('image-results-title').focus({preventScroll:true});
+  };
   $('image-scope').querySelector('button').onclick = () => {
+    if (!results.hidden) {
+      $('page-grid').after(results);
+      $('return-results').hidden = false;
+    }
     $('editor-controls').scrollIntoView({block:'start'});
     $('pages').focus({preventScroll:true});
   };
@@ -68,8 +87,15 @@ export function installTasks(api) {
     start.disabled = !canStart();
     const selected = api.chosen(), total = api.getPages().length;
     $('task-impose').disabled = api.isBusy() || !selected.length;
+    $('selection-actions').hidden = !total || task !== 'capture';
+    const pending = api.pendingPageCount(), count = pending ?? selected.length;
+    const disabled = api.isBusy() || (!count && pending === null);
+    $('convert-selected').disabled = $('convert').disabled = disabled;
+    $('convert-selected').textContent = pending === 0 ? '檢查頁碼' : count ? '產生所選 ' + count + ' 張圖片' : '請先選擇頁面';
+    $('convert').textContent = pending === 0 ? '檢查頁碼' : count ? '產生圖片（' + count + ' 張）' : '產生圖片';
+    if (results.hidden || task !== 'capture' || results.nextElementSibling === $('page-grid')) $('return-results').hidden = true;
     $('image-scope').hidden = !total || task !== 'capture';
-    $('image-scope').querySelector('span').textContent = '已選 ' + selected.length + ' / ' + total + ' 頁';
+    $('image-scope').querySelector('span').textContent = pending === 0 ? '請確認頁碼' : (pending === null ? '已選 ' : '將選取 ') + count + ' / ' + total + ' 頁';
     $('image-scope').querySelector('button').disabled = api.isBusy();
     if (task === 'organize') {
       const files = new Set(selected.map(p=>p.sourceId)).size;
@@ -100,5 +126,5 @@ export function installTasks(api) {
   // Old default 'all' was saved even without an explicit choice. Move it once
   // to the image workflow; subsequent explicit choices and other tasks survive.
   try {const saved = localStorage.getItem(key), upgraded = localStorage.getItem('shijian.image-flow.v1'); if (Object.hasOwn(tasks, saved) && (saved !== 'all' || upgraded)) task = saved; localStorage.setItem('shijian.image-flow.v1', '1');} catch { /* The image workflow is usable without storage. */ }
-  apply(task); return {refresh, select:apply, showAll: () => apply('all'), showText: () => {if(task!=='all')apply('text');document.querySelector('.ocr-settings').open=true;}};
+  apply(task); return {refresh, placeResults, select:apply, showAll: () => apply('all'), showText: () => {if(task!=='all')apply('text');document.querySelector('.ocr-settings').open=true;}};
 }

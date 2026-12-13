@@ -47,6 +47,8 @@ test('independent PDF tabs copy editable pages, undo paste and reopen the saved 
 
   await page.getByRole('checkbox',{name:'選取第 2 頁'}).uncheck();
   await tab(a).press('Control+v');
+  await expect(page.locator('#page-count')).toHaveText('2');
+  await page.getByRole('checkbox',{name:'選取第 2 頁'}).press('Control+v');
   await expect(page.locator('#page-count')).toHaveText('3');
   await page.locator('#undo').click();
   await expect(page.locator('#page-count')).toHaveText('2');

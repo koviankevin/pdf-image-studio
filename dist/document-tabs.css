@@ -29,14 +29,15 @@ body.document-frame-active { display: flex; flex-direction: column; height: 100d
 .document-embedded main { padding-top: 20px; }
 .page-clipboard { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0; }
 .page-clipboard .field-hint { margin: 0; }
-@media (max-width: 640px) {
-  .document-tab-list { flex-basis: 100%; }
-  .document-tab { max-width: 195px; }
-}
-
+#document-tab-status,.page-clipboard .field-hint { overflow-wrap:anywhere; }
+.document-tab button:last-child { flex:none; }
 @media (max-width:640px) {
   .document-tabs { padding:6px 4%; gap:4px; }
   .document-tab-list { flex-basis:0; }
   .document-tab { max-width:100%; }
+  .document-tab-list:has(.document-tab:nth-child(2)) { flex-basis:100%; }
+  .document-tab-list:has(.document-tab:nth-child(2)) .document-tab { max-width:calc(50% - 3px); }
+  .document-tab button { min-height:40px; padding-inline:8px; }
+  .document-tab button:last-child { min-width:40px; }
   #open-document-files { padding:8px; font-size:.8rem; }
 }

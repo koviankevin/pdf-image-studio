@@ -119,7 +119,7 @@ test('unsaved Chinese OCR corrections resume and export as searchable text', asy
 test('free-layout-only documents remain recoverable after every main page is removed', async ({page})=>{
   await load(page); await page.getByRole('checkbox',{name:'選取第 2 頁',exact:true}).uncheck(); await page.locator('#free-layout').click();
   await expect(page.locator('#free-preview')).toBeEnabled(); await page.locator('#free-close').click();
-  await page.locator('#select-all').click(); await page.locator('#delete-selected').click(); await expect(page.locator('#page-count')).toHaveText('0');
+  await page.locator('#select-all').click(); await confirmWorkspace(page,'#delete-selected'); await expect(page.locator('#page-count')).toHaveText('0');
   await saved(page); await page.reload(); await expect(page.locator('#dropzone')).toHaveAttribute('aria-disabled','false');
   await expect(page.locator('#page-count')).toHaveText('0'); await expect(page.locator('#free-layout')).toBeEnabled();
   await page.locator('#free-layout').click(); await page.locator('#free-preview').click(); await expect(page.locator('#proof-download')).toBeEnabled();

@@ -27,7 +27,7 @@ test('successful import releases sources excluded from current pages and undo, w
   const {sources} = await createFixtures();await ready(page);
   await page.locator('#file-input').setInputFiles(upload(sources.get('A')));
   await expect(page.locator('#page-count')).toHaveText('2');
-  await page.locator('#delete-selected').click();
+  await confirmWorkspace(page,'#delete-selected');
   await expect(page.locator('#undo')).toBeEnabled();
   await expect.poll(() => workers(page)).toBe(1);
   await page.locator('#file-input').setInputFiles({name:'broken.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.7\ninvalid')});
@@ -44,7 +44,7 @@ test('successful import releases sources excluded from current pages and undo, w
     await expect(sourceRows(page)).toHaveCount(1);
     await expect(page.locator('#selection-summary')).toContainText('1 份來源');
     await expect.poll(() => workers(page)).toBe(1);
-    if(i<4)await page.locator('#delete-selected').click();
+    if(i<4)await confirmWorkspace(page,'#delete-selected');
   }
   await confirmWorkspace(page,'#reset');
   await expect(page.locator('#page-count')).toHaveText('0');

@@ -1,4 +1,4 @@
-import {templateFields,cleanTemplate,readTemplates,encodeTemplates} from './template-core.mjs?v=20261213-workspace';
+import {templateFields,cleanTemplate,readTemplates,encodeTemplates} from './template-core.mjs?v=20261213-selection';
 
 export function installTemplates(api){
   const {$}=api,key='shijian.templates.v1';

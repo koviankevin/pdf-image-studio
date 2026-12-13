@@ -27,7 +27,7 @@ export function installDocumentTabs(api) {
     shortcut(key) {
       if (document.querySelector('dialog[open]')) return false;
       const button = $(key === 'c' ? 'copy-document-pages' : 'paste-document-pages');
-      if (button.disabled) return false;
+      if (button.disabled || !button.getClientRects().length) return false;
       button.click();
       return true;
     },
@@ -44,7 +44,7 @@ export function installDocumentTabs(api) {
     if (api.isBusy() || !api.count() || !host.beginCopy()) return;
     try {
       const payload = await api.copy();
-      host.finishCopy(payload);
+      host.finishCopy({...payload,sourceName:api.name()});
       api.status(`已複製 ${payload.pages.length} 頁，可切換文件後貼上。`);
     } catch (error) {
       host.finishCopy();
@@ -56,7 +56,7 @@ export function installDocumentTabs(api) {
     const count = host.clipboard()?.pages.length ?? 0;
     $('copy-document-pages').disabled = api.isBusy() || !api.count() || host.copying();
     $('paste-document-pages').disabled = api.isBusy() || !count || host.copying();
-    $('page-clipboard-status').textContent = host.copying() ? '正在複製頁面…' : count ? `剪貼簿有 ${count} 頁 · ${api.count() ? '貼在最後勾選頁之後' : '貼在文件末尾'}` : '勾選後可跨文件分頁貼上。';
+    $('page-clipboard-status').textContent = host.copying() ? '正在複製頁面…' : count ? `剪貼簿有 ${count} 頁 · 從「${host.clipboard().sourceName}」到「${api.name()}」 · ${api.count() ? '貼在最後勾選頁之後' : '貼在文件末尾'}` : '勾選後可跨文件分頁貼上。';
   }
 
   const paste = () => api.paste(host.clipboard());
@@ -65,6 +65,7 @@ export function installDocumentTabs(api) {
   document.addEventListener('keydown', event => {
     if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey || !(event.ctrlKey || event.metaKey)) return;
     if (event.target.closest('input:not([type="checkbox"]), textarea, select, [contenteditable]') || !getSelection()?.isCollapsed) return;
+    if (!event.target.closest('#page-grid,.page-clipboard') || document.body.dataset.workflow === 'capture') return;
     const key = event.key.toLowerCase();
     if ((key === 'c' || key === 'v') && (embedded ? controller : host.current())?.shortcut(key)) event.preventDefault();
   });
@@ -80,6 +81,8 @@ export function installDocumentTabs(api) {
     },
     open: (id, name) => host.open(id, name, api.autosaveEnabled()),
     has: id => host.has(id),
+    multiple: () => host.multiple(),
+    checkSwitch: id => host.checkSwitch(id),
     refresh() { refreshClipboard(); host.updateName(embedded?.id ?? api.id); },
     ready() { if (embedded) host.ready(window, embedded.id, controller); },
   };
@@ -114,6 +117,11 @@ function createHost(api, primary) {
     tab.button.textContent = tab.button.title = name;
     if (tab.frame) tab.frame.title = name;
     tab.close.setAttribute('aria-label', `關閉 ${name} 分頁`);
+    if (id === active && tab.button.isConnected) {
+      const row = tab.button.parentElement.getBoundingClientRect(), bounds = list.getBoundingClientRect();
+      if (row.right > bounds.right) list.scrollLeft += row.right - bounds.right;
+      else if (row.left < bounds.left) list.scrollLeft -= bounds.left - row.left;
+    }
   }
 
   let recentRequest = 0;
@@ -153,7 +161,7 @@ function createHost(api, primary) {
       if (tab.frame) tab.frame.hidden = !current;
       if (current && focus) {
         tab.button.focus({preventScroll: true});
-        tab.button.scrollIntoView({block: 'nearest', inline: 'nearest'});
+        tab.button.parentElement.scrollIntoView({block: 'nearest', inline: 'nearest'});
       }
     }
     main.hidden = !tabs.get(active)?.primary;
@@ -230,6 +238,13 @@ function createHost(api, primary) {
     open,
     download: api.download,
     has: id => tabs.has(id),
+    multiple: () => opening || tabs.size > 1,
+    checkSwitch(id) {
+      if (tabs.has(id)) return true;
+      if (opening || tabs.size >= LIMIT) throw Error('請先完成檔案載入，或關閉一個分頁後再試。');
+      const pending = [...tabs.values()].some(t => t.frame && t.controller?.needsWarning());
+      return !pending || confirm('其他分頁有尚未儲存的內容。要保留所有分頁，並用新分頁開啟工作區嗎？');
+    },
     current: () => tabs.get(active)?.controller,
     autosaveEnabled(id) {
       const tab = tabs.get(id);
@@ -290,14 +305,21 @@ function createHost(api, primary) {
     opening = $('open-document-files').disabled = true;
     const autosaveEnabled = host.current()?.autosaveEnabled() ?? primary.autosaveEnabled();
     say('');
+    const failed = [];
     try {
       for (const file of files) {
         if (tabs.size >= LIMIT) throw Error(`同時最多開啟 ${LIMIT} 個分頁，請先關閉一個。`);
         const id = await api.create(file.name);
         const tab = await open(id, file.name, autosaveEnabled);
         if (!tab) break;
-        await tab.importFile(file);
+        if (!await tab.importFile(file)) {
+          // Only release an empty tab created by this specific import.
+          failed.push(file.name);
+          if (tabs.get(id)?.controller === tab) await close(id);
+          if (!tabs.has(id)) await api.discardFailed(id);
+        }
       }
+      if (failed.length) say('未加入「' + failed.join('」、「') + '」。請確認檔案可讀取或密碼正確，再按「分開開啟 PDF」重試。');
     } catch (error) {
       say(error.message);
     } finally {
