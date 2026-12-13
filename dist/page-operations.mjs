@@ -1,5 +1,5 @@
 import {PDFDocument} from './vendor/pdf-lib/pdf-lib.mjs';
-import {embedChineseFont,inverse} from './document-model.mjs?v=20261213-selection';
+import {embedChineseFont,inverse} from './document-model.mjs?v=20261213-range';
 
 export function installPageOperations(api){
   const {$}=api;
@@ -43,6 +43,6 @@ export function installPageOperations(api){
   const example=()=>{$('batch-example').textContent=`範例：${text($('batch-header').value||$('batch-footer').value,0,Math.max(1,Number($('batch-start').value)||1))}`;};
   for(const id of ['batch-header','batch-footer','batch-start'])$(id).addEventListener('input',example);
   const optionIds=['blank-orientation','batch-header','batch-footer','batch-start','batch-size','batch-align','batch-margin','batch-color'];
-  return {capture:()=>Object.fromEntries(optionIds.map(id=>[id,$(id).value])),restore(value){for(const id of optionIds)if(typeof value?.[id]==='string')$(id).value=value[id];example();},refresh(){const busy=api.isBusy(),count=api.chosen().length;$('duplicate-pages').disabled=busy||!count||api.getPages().length+count>500;$('insert-blank').disabled=$('blank-orientation').disabled=busy||api.getPages().length>=500;$('replace-page').disabled=busy||count!==1;$('batch-label-fields').disabled=busy||!count;example();},
+  return {capture:()=>Object.fromEntries(optionIds.map(id=>[id,$(id).value])),restore(value){for(const id of optionIds)if(typeof value?.[id]==='string')$(id).value=value[id];example();},refresh(){const busy=api.isBusy()||api.pendingPageCount()!==null,count=api.chosen().length;$('duplicate-pages').disabled=busy||!count||api.getPages().length+count>500;$('insert-blank').disabled=$('blank-orientation').disabled=busy||api.getPages().length>=500;$('replace-page').disabled=busy||count!==1;$('batch-label-fields').disabled=busy||!count;example();},
     chooseReplacement(source){$('replacement-source').textContent=`${source.name} · ${source.count} 頁`;$('replacement-index').replaceChildren();for(let i=0;i<source.count;i++)$('replacement-index').add(new Option(`第 ${i+1} 頁`,i));$('replacement-dialog').showModal();return new Promise(resolve=>replacementResolve=resolve);}};
 }

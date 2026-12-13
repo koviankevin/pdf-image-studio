@@ -54,9 +54,9 @@ export function installDocumentTabs(api) {
 
   function refreshClipboard() {
     const count = host.clipboard()?.pages.length ?? 0;
-    $('copy-document-pages').disabled = api.isBusy() || !api.count() || host.copying();
-    $('paste-document-pages').disabled = api.isBusy() || !count || host.copying();
-    $('page-clipboard-status').textContent = host.copying() ? '正在複製頁面…' : count ? `剪貼簿有 ${count} 頁 · 從「${host.clipboard().sourceName}」到「${api.name()}」 · ${api.count() ? '貼在最後勾選頁之後' : '貼在文件末尾'}` : '勾選後可跨文件分頁貼上。';
+    $('copy-document-pages').disabled = api.isBusy() || api.editingRange() || !api.count() || host.copying();
+    $('paste-document-pages').disabled = api.isBusy() || api.editingRange() || !count || host.copying();
+    $('page-clipboard-status').textContent = api.editingRange() ? '請先套用或取消選頁，再複製或貼上。' : host.copying() ? '正在複製頁面…' : count ? `剪貼簿有 ${count} 頁 · 從「${host.clipboard().sourceName}」到「${api.name()}」 · ${api.count() ? '貼在最後勾選頁之後' : '貼在文件末尾'}` : '勾選後可跨文件分頁貼上。';
   }
 
   const paste = () => api.paste(host.clipboard());
@@ -155,6 +155,7 @@ function createHost(api, primary) {
 
   function select(id, focus = true) {
     active = id;
+    api.rememberTab(!primaryClosed && id !== api.id ? id : null);
     for (const [key, tab] of tabs) {
       const current = key === id;
       tab.button.setAttribute('aria-pressed', String(current));
@@ -174,7 +175,7 @@ function createHost(api, primary) {
     if (!tabs.size && focus) $('document-empty').focus({preventScroll: true});
   }
 
-  async function close(id) {
+  async function close(id, previous) {
     const tab = tabs.get(id);
     if (!tab || tab.closing) return;
     if (tab.controller?.isBusy()) { say('請先完成或停止這份文件目前的工作。'); return; }
@@ -191,7 +192,8 @@ function createHost(api, primary) {
       tab.frame?.remove();
       tab.button.parentElement.remove();
       tabs.delete(id);
-      select(active === id ? tabs.keys().next().value ?? null : active);
+      if(active===id)select(tabs.has(previous) ? previous : tabs.keys().next().value ?? null);
+      else select(active,false);
       say('');
     } catch (error) {
       say(error.message);
@@ -310,12 +312,13 @@ function createHost(api, primary) {
       for (const file of files) {
         if (tabs.size >= LIMIT) throw Error(`同時最多開啟 ${LIMIT} 個分頁，請先關閉一個。`);
         const id = await api.create(file.name);
+        const previous = active;
         const tab = await open(id, file.name, autosaveEnabled);
         if (!tab) break;
         if (!await tab.importFile(file)) {
           // Only release an empty tab created by this specific import.
           failed.push(file.name);
-          if (tabs.get(id)?.controller === tab) await close(id);
+          if (tabs.get(id)?.controller === tab) await close(id,previous);
           if (!tabs.has(id)) await api.discardFailed(id);
         }
       }

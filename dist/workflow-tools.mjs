@@ -1,4 +1,4 @@
-import {outputPresets, validSettings, matchingPreset, readPreferences, createExportReceipts} from './workflow-core.mjs?v=20261213-selection';
+import {outputPresets, validSettings, matchingPreset, readPreferences, createExportReceipts} from './workflow-core.mjs?v=20261213-range';
 
 export function installWorkflow(api) {
   const {$} = api, key = 'shijian.output.v1', receipts = createExportReceipts();
@@ -70,7 +70,7 @@ export function installWorkflow(api) {
   function refresh() {
     const total = api.getPages().length, count = api.chosen().length, disabled = api.isBusy() || !count;
     $('quick-actions').hidden = !total; document.body.classList.toggle('has-quick-actions', total > 0);
-    $('quick-count').textContent = `已選 ${count} / ${total} 頁`;
+    $('quick-count').textContent = `${api.pendingPageCount()===null?'已選':'預選'} ${count} / ${total} 頁`;
     $('unsaved-note').textContent = pending() ? '尚有未輸出的內容' : '目前內容已輸出';
     for (const id of ['quick-pdf', 'quick-images', 'quick-a4', 'preview-pdf']) $(id).disabled = disabled;
     $('output-preset').disabled = $('remember-output').disabled = api.isBusy();

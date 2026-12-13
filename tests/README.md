@@ -1,5 +1,9 @@
 # 多來源 PDF 與掃描 OCR 回歸測試
 
+## 頁碼預選與接續編輯（v1.2.2）
+
+`range-consistency.spec.mjs` 比對未按套用時的勾選、拆分 ZIP 內容、原頁 PDF、兩個框選入口、手機圖片預估與實際 PNG 尺寸，也驗證取消、批次操作保護、復原重做、A4 新建與重開、連續匯入失敗的焦點與多分頁重新整理。選頁錯誤時另在 `selection-protection.spec.mjs` 解開前一批圖片 ZIP 核對檔名。
+
 ## 選頁與文件保護（v1.2.1）
 
 `selection-protection.spec.mjs` 驗證快捷鍵焦點、取消刪頁、刪除後預覽、跨工作區取消與繼續、失敗匯入清理、320 / 390 像素分頁、工具搜尋保留任務、頁碼輸入與實際下載的 PNG 和 ZIP。`workspace-ux.spec.mjs` 另檢查改字超出範圍時，儲存按鈕和說明是否一致。

@@ -1,6 +1,6 @@
-import {validSettings} from './workflow-core.mjs?v=20261213-selection';
-import {sheetLayout} from './imposition-core.mjs?v=20261213-selection';
-import {validateFreeLayout} from './free-layout-core.mjs?v=20261213-selection';
+import {validSettings} from './workflow-core.mjs?v=20261213-range';
+import {sheetLayout} from './imposition-core.mjs?v=20261213-range';
+import {validateFreeLayout} from './free-layout-core.mjs?v=20261213-range';
 
 const oneOf=(...values)=>value=>values.includes(value);
 const number=(min,max,integer=false)=>value=>value.trim()!==''&&Number.isFinite(Number(value))&&Number(value)>=min&&Number(value)<=max&&(!integer||Number.isInteger(Number(value)));

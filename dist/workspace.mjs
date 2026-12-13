@@ -1,29 +1,29 @@
-import {installToolHub} from './tool-hub.mjs?v=20261213-selection';
-import {pdfCanvasContext} from './pdf-canvas.mjs?v=20261213-selection';
-import {installProductShell} from './product-tools.mjs?v=20261213-selection';
-import {installTasks} from './task-tools.mjs?v=20261213-selection';
-import {installCompare} from './compare-tools.mjs?v=20261213-selection';
-import {installTemplates} from './template-tools.mjs?v=20261213-selection';
+import {installToolHub} from './tool-hub.mjs?v=20261213-range';
+import {pdfCanvasContext} from './pdf-canvas.mjs?v=20261213-range';
+import {installProductShell} from './product-tools.mjs?v=20261213-range';
+import {installTasks} from './task-tools.mjs?v=20261213-range';
+import {installCompare} from './compare-tools.mjs?v=20261213-range';
+import {installTemplates} from './template-tools.mjs?v=20261213-range';
 import * as pdfjs from './vendor/pdfjs/pdf.mjs';
 import {PDFDocument} from './vendor/pdf-lib/pdf-lib.mjs';
 import {zipSync} from './vendor/fflate/fflate.mjs';
 import {parsePages,withDensity,dimensions} from './utils.mjs';
-import {movePages,assemblePdf,viewportCrop} from './editor-core.mjs?v=20261213-selection';
-import {installPageTools} from './page-tools.mjs?v=20261213-selection';
-import {installAnnotations} from './annotation-tools.mjs?v=20261213-selection';
-import {installOcr} from './ocr-tools.mjs?v=20261213-selection';
-import {imageToPdf} from './document-model.mjs?v=20261213-selection';
-import {installImposition} from './imposition-tools.mjs?v=20261213-selection';
-import {installWorkflow} from './workflow-tools.mjs?v=20261213-selection';
-import {installPdfProof} from './pdf-proof.mjs?v=20261213-selection';
-import {installFreeLayout} from './free-layout-tools.mjs?v=20261213-selection';
-import {installAutosave} from './autosave-tools.mjs?v=20261213-selection';
-import {installProjects} from './project-tools.mjs?v=20261213-selection';
-import {embeddedDocument,installDocumentTabs} from './document-tabs.mjs?v=20261213-selection';
-import {installDocumentSearch} from './document-search.mjs?v=20261213-selection';
-import {installPageOperations} from './page-operations.mjs?v=20261213-selection';
-import {installShortcuts} from './keyboard-shortcuts.mjs?v=20261213-selection';
-import {validateFreeLayout} from './free-layout-core.mjs?v=20261213-selection';
+import {movePages,assemblePdf,viewportCrop} from './editor-core.mjs?v=20261213-range';
+import {installPageTools} from './page-tools.mjs?v=20261213-range';
+import {installAnnotations} from './annotation-tools.mjs?v=20261213-range';
+import {installOcr} from './ocr-tools.mjs?v=20261213-range';
+import {imageToPdf} from './document-model.mjs?v=20261213-range';
+import {installImposition} from './imposition-tools.mjs?v=20261213-range';
+import {installWorkflow} from './workflow-tools.mjs?v=20261213-range';
+import {installPdfProof} from './pdf-proof.mjs?v=20261213-range';
+import {installFreeLayout} from './free-layout-tools.mjs?v=20261213-range';
+import {installAutosave} from './autosave-tools.mjs?v=20261213-range';
+import {installProjects} from './project-tools.mjs?v=20261213-range';
+import {embeddedDocument,installDocumentTabs} from './document-tabs.mjs?v=20261213-range';
+import {installDocumentSearch} from './document-search.mjs?v=20261213-range';
+import {installPageOperations} from './page-operations.mjs?v=20261213-range';
+import {installShortcuts} from './keyboard-shortcuts.mjs?v=20261213-range';
+import {validateFreeLayout} from './free-layout-core.mjs?v=20261213-range';
 
 pdfjs.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdfjs/pdf.worker.mjs',import.meta.url).href;
 const $=id=>document.getElementById(id);
@@ -38,25 +38,38 @@ let annotationCache=new Map();const annotationTasks=new Set();
 const sourceDisposals=new Set();
 const MAX_INPUT=150*1024*1024,MAX_PAGES=500,MAX_IMAGES=256*1024*1024;
 const bytes=n=>n>=1048576?`${(n/1048576).toFixed(1)} MB`:`${Math.max(1,Math.round(n/1024))} KB`;
-const chosen=()=>pages.filter(page=>selected.has(page.id));
+// Preview the typed range everywhere, without changing history or the saved selection.
+let previewIds = null;
+const pendingPageCount = () => previewIds?.size ?? null;
+const activeSelection = () => previewIds ?? selected;
+const chosen = () => pages.filter(page => activeSelection().has(page.id));
 const filename=()=>($('output-name').value.trim().replace(/\.pdf$/i,'').replace(/[<>:"/\\|?*\x00-\x1f]/g,'_')||'整理後的文件').slice(0,100);
 function status(message,error=false){if(error)productTools.recordIssue('OPERATION_FAILED');$('status').textContent=message;$('status').hidden=!message;$('status').classList.toggle('error',error);}
 function imageStatus(message,error=false){status(message,error);$('status').hidden=true;$('image-status').textContent=message;$('image-status').hidden=!message;$('image-status').classList.toggle('error',error);}
 function showImageResults(){ taskTools?.placeResults();$('return-results').hidden=true;$('image-results').hidden=false;$('image-results').scrollIntoView({block:'start',behavior:'instant'});$('image-results-title').focus({preventScroll:true}); }
 function toast(message){clearTimeout(toastTimer);$('toast').textContent=message;$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,4500);}
 function setBusy(value){busy=value;updateControls();}
-function updateControls(){
+function updateControls(selectionOnly=false){
   $('file-input').disabled=busy;$('dropzone').setAttribute('aria-disabled',String(busy));$('settings-fields').disabled=busy;$('max-edge').disabled=busy;$('editor-controls').disabled=busy;$('output-name').disabled=busy;
   $('reset').disabled=busy||!sources.size&&!freeLayoutTools?.isCreated();$('undo').disabled=busy||!history.length;if($('redo'))$('redo').disabled=busy||!future.length;
   $('export-pdf').disabled=$('convert').disabled=busy||!chosen().length;$('download-all').disabled=busy||!results.length;
-  for(const control of $('page-grid').querySelectorAll('button,input'))control.disabled=busy||control.dataset.edge==='true';
-  $('delete-selected').disabled=$('move-selected').disabled=busy||!chosen().length;
-  $('page-count').textContent=String(pages.length);$('selection-summary').textContent=pages.length?`${sources.size} 份來源 · 共 ${pages.length} 頁 · 已選取 ${chosen().length} 頁`:'加入 PDF 後，可拖曳頁面調整順序。';
+  if(!selectionOnly)for(const control of $('page-grid').querySelectorAll('button,input'))control.disabled=busy||control.dataset.edge==='true';
+  const count = activeSelection().size;
+  const editing = previewIds !== null;
+  $('delete-selected').disabled=$('move-selected').disabled=$('rotate-selected').disabled=busy||editing||!count;
+  $('page-count').textContent=String(pages.length);$('selection-summary').textContent=pages.length?`${sources.size} 份來源 · 共 ${pages.length} 頁 · ${editing?'預選':'已選取'} ${count} 頁`:'加入 PDF 後，可拖曳頁面調整順序。';
   $('move-position').max=String(Math.max(1,pages.length-chosen().length+1));$('empty').hidden=pages.length>0;$('editor-controls').hidden=!pages.length;
   documentTabs?.refresh();
-  $('rotate-selected').disabled=busy||!chosen().length;$('image-import-fields').disabled=busy;pageTools?.refresh();ocrTools?.refresh();impositionTools?.refresh();workflowTools?.refresh();freeLayoutTools?.refresh();autosaveTools?.changed();projectTools?.refresh();searchTools?.refresh();operationTools?.refresh();compareTools?.refresh();templateTools?.refresh();taskTools?.refresh();productTools.refresh();hubTools?.refresh();
+  $('image-import-fields').disabled=busy;
+  pageTools?.refresh();ocrTools?.refresh();impositionTools?.refresh();workflowTools?.refresh();
+  freeLayoutTools?.refresh();operationTools?.refresh();taskTools?.refresh();
+  if(!selectionOnly){
+    autosaveTools?.changed();projectTools?.refresh();searchTools?.refresh();
+    compareTools?.refresh();templateTools?.refresh();productTools.refresh();
+  }
+  hubTools?.refresh();
 }
-function clearResults(){ if($('return-results'))$('return-results').hidden=true;$('image-changed').hidden=true;for(const result of results){URL.revokeObjectURL(result.url);URL.revokeObjectURL(result.thumbnail);}results=[];$('gallery').replaceChildren();$('image-results').hidden=true;$('result-count').textContent='0';$('result-subtitle').textContent='';$('image-status').hidden=true;$('image-safe-retry').hidden=true;pageTools?.invalidateEstimate();}
+function clearResults(){ $('previous-images').hidden=true;if($('return-results'))$('return-results').hidden=true;$('image-changed').hidden=true;for(const result of results){URL.revokeObjectURL(result.url);URL.revokeObjectURL(result.thumbnail);}results=[];$('gallery').replaceChildren();$('image-results').hidden=true;$('result-count').textContent='0';$('result-subtitle').textContent='';$('image-status').hidden=true;$('image-safe-retry').hidden=true;pageTools?.invalidateEstimate();}
 function snapshot(){future=[];history.push({pages:[...pages],selected:new Set(selected)});if(history.length>30)history.shift();}
 function collectWorkspaceResources(){
   const live=new Set(),liveSources=new Set();
@@ -78,7 +91,14 @@ function drawPages(focusId){
   const fragment=document.createDocumentFragment();
   pages.forEach((page,index)=>{
     const source=sources.get(page.sourceId),card=document.createElement('article');card.className='page-card';card.dataset.id=page.id;card.classList.toggle('selected',selected.has(page.id));card.draggable=true;card.style.setProperty('--source-color',source.color);
-    const top=document.createElement('div');top.className='page-card-top';const label=document.createElement('label');const check=document.createElement('input');check.type='checkbox';check.checked=selected.has(page.id);check.setAttribute('aria-label',`選取第 ${index+1} 頁`);check.onchange=()=>{if(busy)return;resetRange();check.checked?selected.add(page.id):selected.delete(page.id);clearResults();card.classList.toggle('selected',check.checked);updateControls();};label.append(check,document.createTextNode(`第 ${index+1} 頁`));const handle=document.createElement('span');handle.textContent='⠿';handle.className='drag-handle';handle.title='拖曳此頁調整順序';top.append(label,handle);
+    const top=document.createElement('div');top.className='page-card-top';const label=document.createElement('label');const check=document.createElement('input');check.type='checkbox';check.checked=selected.has(page.id);check.setAttribute('aria-label',`選取第 ${index+1} 頁`);check.onchange=()=>{if(busy)return;const previewing=previewIds!==null;
+      if(previewing)selected=previewIds;
+      resetRange();
+      check.checked?selected.add(page.id):selected.delete(page.id);
+      clearResults();
+      if(previewing)syncChecks(selected);
+      else card.classList.toggle('selected',check.checked);
+      updateControls();};label.append(check,document.createTextNode(`第 ${index+1} 頁`));const handle=document.createElement('span');handle.textContent='⠿';handle.className='drag-handle';handle.title='拖曳此頁調整順序';top.append(label,handle);
     const preview=button('',`編輯第 ${index+1} 頁`,()=>document.body.dataset.workflow==='edit'?annotationTools.openTool(page,index,'native'):pageTools.openEditor(page,index),'page-thumb');const img=document.createElement('img');img.src=page.thumbnail;img.alt=`${source.name} 原第 ${page.index+1} 頁`;img.loading='lazy';img.draggable=false;preview.append(img);
     const origin=document.createElement('p');origin.className='page-origin';origin.textContent=`${source.ordinal}. ${source.name}`;origin.title=source.name;const meta=document.createElement('p');meta.className='page-origin';meta.textContent=`原第 ${page.index+1} 頁${page.rotation?' · 已旋轉 '+page.rotation+'°':''}${page.crop?' · 已裁切':''}`;
     const actions=document.createElement('div');actions.className='page-actions';const up=button('上移',`上移第 ${index+1} 頁`,()=>moveOne(page.id,index-1));up.dataset.edge=String(index===0);const down=button('下移',`下移第 ${index+1} 頁`,()=>moveOne(page.id,index+1));down.dataset.edge=String(index===pages.length-1);const remove=button('移除',`移除第 ${index+1} 頁`,()=>removePages([page.id]),'secondary danger');actions.append(up,down,remove);const edits=document.createElement('div');edits.className='page-actions page-edit-actions';edits.append(button('旋轉',`旋轉第 ${index+1} 頁`,()=>rotatePages([page])),button('框選／裁切',`框選第 ${index+1} 頁`,()=>pageTools.openEditor(page,index)));edits.append(button('原文編輯',`編輯第 ${index+1} 頁原文`,()=>annotationTools.openTool(page,index,'native')));edits.append(button('標記／替換',`標記第 ${index+1} 頁`,()=>annotationTools.open(page,index)));if(page.annotations?.length)meta.textContent+=' · '+page.annotations.length+' 個標記';if(page.ocr)meta.textContent+=' · 已擷取文字';card.append(top,preview,origin,meta,actions,edits);
@@ -125,7 +145,7 @@ async function getTextPage(source,record){
   let marks=nativeAnnotations.get(record.annotations);if(!marks){marks=record.annotations.filter(m=>m.type==='native');nativeAnnotations.set(record.annotations,marks);}
   const prepared=await editedSource(source,record.index,{...record,annotations:marks});return getSourcePage(prepared.source,prepared.index);
 }
-async function inspectNativeText(source,index){const {inspectNativeText}=await import('./native-text-analysis.mjs?v=20261213-selection');return inspectNativeText(source.doc.getPage(index),await getSourcePage(source,index));}
+async function inspectNativeText(source,index){const {inspectNativeText}=await import('./native-text-analysis.mjs?v=20261213-range');return inspectNativeText(source.doc.getPage(index),await getSourcePage(source,index));}
 async function renderBlob(source,index,dpi,type='png',thumbnail=false,edit={},options={}){
   const signal=options.signal;signal?.throwIfAborted();const prepared=await editedSource(source,index,edit,options);({source,index}=prepared);
   let page,canvas,localRender;const abort=()=>localRender?.cancel();signal?.addEventListener('abort',abort,{once:true});
@@ -182,54 +202,80 @@ window.addEventListener('dragleave',event=>{if(!event.relatedTarget)$('dropzone'
 window.addEventListener('drop',event=>{event.preventDefault();$('dropzone').classList.remove('dragging');if(event.dataTransfer?.files.length)documentTabs?.drop([...event.dataTransfer.files]);});
 $('select-all').onclick=()=>{resetRange();selected=new Set(pages.map(p=>p.id));clearResults();drawPages();};$('select-none').onclick=()=>{resetRange();selected.clear();clearResults();drawPages();};
 const rangeInput=$('pages');
-rangeInput.closest('.range-picker').insertAdjacentHTML('afterend','<p id="range-notice" role="status"></p>');
+rangeInput.closest('.range-picker').insertAdjacentHTML('afterend',
+  '<button type="button" id="cancel-range" class="secondary" hidden>取消選頁</button><p id="range-notice" role="status"></p>');
 rangeInput.setAttribute('aria-describedby','range-notice');
 rangeInput.enterKeyHint='done';
-function resetRange(){
-  rangeInput.value='';
-  delete rangeInput.dataset.pending;
+const cancelRange=$('cancel-range'), rangeNotice=$('range-notice');
+let appliedText = '';
+function syncChecks(ids){
+  // Keep thumbnail nodes, keyboard focus and scroll position intact while typing.
+  for(const card of $('page-grid').children){
+    const checked=ids.has(card.dataset.id);
+    if(card.classList.contains('selected')===checked)continue;
+    card.classList.toggle('selected',checked);
+    card.querySelector('input').checked=checked;
+  }
+}
+function resetRange(value=''){
+  previewIds=null;
+  appliedText=rangeInput.value=value;
   rangeInput.removeAttribute('aria-invalid');
-  $('range-notice').textContent='';
+  rangeNotice.textContent='';
+  rangeNotice.classList.remove('error');
+  cancelRange.hidden=$('previous-images').hidden=true;
+}
+function readRange(){
+  return new Set(parsePages(rangeInput.value,pages.length).map(i=>pages[i-1].id));
+}
+function rangeError(error){
+  rangeInput.setAttribute('aria-invalid','true');
+  rangeNotice.classList.add('error');
+  rangeNotice.textContent=error.message;
 }
 function applyRange(){
-  if(busy)return false;
-  try{
-    const indices=parsePages(rangeInput.value,pages.length);
-    selected=new Set(indices.map(i=>pages[i-1].id));
-    delete rangeInput.dataset.pending;
-    rangeInput.removeAttribute('aria-invalid');
-    $('range-notice').textContent='';
-    clearResults();drawPages();status(`已選取 ${indices.length} 頁。`);
-    return true;
-  }catch(error){
-    rangeInput.setAttribute('aria-invalid','true');
-    $('range-notice').textContent=error.message;
-    $('range-notice').classList.add('error');
-    rangeInput.focus();
-    return false;
-  }
+  if(busy)return;
+  let ids;
+  try{ids=readRange();}
+  catch(error){rangeError(error);rangeInput.focus();return;}
+  if(ids.size!==selected.size||[...ids].some(id=>!selected.has(id)))clearResults();
+  selected=ids;
+  resetRange(rangeInput.value);
+  syncChecks(selected);
+  updateControls();
+  status('已選取 '+ids.size+' 頁。');
+}
+function cancelPreview(){
+  resetRange(appliedText);
+  syncChecks(selected);
+  pageTools.invalidateEstimate();
+  updateControls(true);
+  rangeInput.focus({preventScroll:true});
 }
 rangeInput.oninput=()=>{
-  rangeInput.dataset.pending='true';
+  if(busy)return;
   rangeInput.removeAttribute('aria-invalid');
-  $('range-notice').classList.remove('error');
-  $('range-notice').textContent='按 Enter 或「套用」更新勾選頁面。';
-  if(!$('image-results').hidden) {
-    clearResults();
-    $('download-all').disabled=true;
-    hubTools?.refresh();
+  rangeNotice.classList.remove('error');
+  cancelRange.hidden=false;
+  try{
+    previewIds=readRange();
+    rangeNotice.textContent='預選 '+previewIds.size+' 頁，可直接輸出。要整理頁面，請按「套用」或 Enter。';
+  }catch(error){
+    previewIds=new Set();
+    rangeError(error);
   }
-  taskTools?.refresh();
+  syncChecks(previewIds);
+  $('previous-images').hidden=!results.length;
+  pageTools.invalidateEstimate();
+  updateControls(true);
 };
 rangeInput.onkeydown=event=>{
-  if(event.key==='Enter' && !event.isComposing){event.preventDefault();applyRange();}
+  if(event.isComposing||busy)return;
+  if(event.key==='Enter'){event.preventDefault();applyRange();}
+  if(event.key==='Escape'&&previewIds){event.preventDefault();cancelPreview();}
 };
+cancelRange.onclick=cancelPreview;
 $('apply-range').onclick=applyRange;
-// A pending range must never silently export the previous selection.
-document.addEventListener('click',event=>{
-  if(!rangeInput.dataset.pending || !event.target.closest('#convert,#convert-selected,#quick-images,#quick-pdf,#quick-a4,#preview-pdf,#export-pdf,#impose-pdf,#task-start,#task-impose,#ocr-start'))return;
-  if(!applyRange()){event.preventDefault();event.stopImmediatePropagation();}
-},true);
 $('move-selected').onclick=()=>{try{const next=movePages(pages,selected,Number($('move-position').value));snapshot();pages=next;changed();status(`已移動 ${selected.size} 頁，兩種輸出都會使用新順序。`);}catch(error){status(error.message,true);}};
 $('delete-selected').onclick=()=>removePages(selected);
 $('undo').insertAdjacentHTML('afterend','<button id="redo" class="secondary" disabled title="Ctrl+Shift+Z / Ctrl+Y">重做操作</button>');
@@ -239,7 +285,7 @@ $('undo').onclick=undo;$('redo').onclick=redo;
 function duplicatePages(){if(busy||!chosen().length)return;if(pages.length+chosen().length>MAX_PAGES){status('工作區最多 500 頁。',true);return;}snapshot();const copies=[];pages=pages.flatMap(page=>{if(!selected.has(page.id))return[page];const copy={...structuredClone(page),id:crypto.randomUUID()};copies.push(copy.id);return[page,copy];});selected=new Set(copies);changed();status(`已複製 ${copies.length} 頁，可復原。`);}
 
 async function releaseWorkspace(){freeLayoutTools?.clear();clearResults();for(const url of thumbnailUrls)URL.revokeObjectURL(url);thumbnailUrls.clear();await Promise.all([...sourceDisposals,...[...sources.values()].map(s=>s.task.destroy().catch(()=>{}))]);await Promise.all([...annotationTasks].map(t=>t.destroy().catch(()=>{})));annotationTasks.clear();annotationCache=new Map();pages=[];selected.clear();sources.clear();history=[];future=[];serial=0;resetRange();drawSources();drawPages();workflowTools?.clear();}
-function workspaceName(){const name=projectTools.name();return name==='原有工作區'?sources.values().next().value?.name||name:name;}
+function workspaceName(){const name=projectTools.name();return name==='原有工作區'||name==='未命名工作區'?sources.values().next().value?.name||name:name;}
 $('reset').onclick=async()=>{
   if(busy||!confirm(`清空工作區「${workspaceName()}」？\n將移除 ${pages.length} 頁、A4 排版、復原紀錄和本機草稿。清空後無法復原，建議先下載專案備份。`))return;
   setBusy(true);await releaseWorkspace();const cleared=await autosaveTools?.clear();status(cleared===false?'已清空畫面，但本機草稿尚未刪除，請在自動儲存區重試。':'已清空工作區與本機草稿。',cleared===false);setBusy(false);};
@@ -257,7 +303,11 @@ async function pngForClipboard(result){if(result.type==='png')return result.blob
 async function copyImage(result,control){if(!window.isSecureContext||!navigator.clipboard?.write||!window.ClipboardItem){showImage(result.url,`第 ${result.position} 頁圖片`);toast('請在圖片上按右鍵或長按，選擇複製或儲存。');return;}control.disabled=true;try{await navigator.clipboard.write([new ClipboardItem({'image/png':pngForClipboard(result)})]);workflowTools?.markExported([result.record]);toast(`已複製第 ${result.position} 頁，可直接貼上。`);imageStatus(`已複製第 ${result.position} 頁圖片 · ${result.width} × ${result.height} px，可貼到 Word、簡報或聊天視窗。`);}catch{showImage(result.url,`第 ${result.position} 頁圖片`);toast('無法存取剪貼簿，請在圖片上按右鍵或長按複製。');}finally{control.disabled=false;}}
 function appendResult(result){const card=document.createElement('article');card.className='card';const stage=button('',`放大第 ${result.position} 頁圖片`,()=>showImage(result.url,`第 ${result.position} 頁 · ${result.width} × ${result.height} px`),'image-stage');const img=document.createElement('img');img.src=result.thumbnail;img.alt=`第 ${result.position} 頁輸出圖片`;img.loading='lazy';stage.append(img);const body=document.createElement('div');body.className='card-body';const title=document.createElement('strong');title.textContent=`第 ${result.position} 頁 · ${result.type==='png'?'PNG':'JPG'}`;const meta=document.createElement('p');meta.className='card-meta';meta.textContent=`${result.width} × ${result.height} px · ${result.dpi} DPI · ${bytes(result.blob.size)}`;const actions=document.createElement('div');actions.className='card-actions';const copy=button('複製圖片',`複製第 ${result.position} 頁圖片`,()=>copyImage(result,copy),'copy');actions.append(copy,button('下載',`下載第 ${result.position} 頁圖片`,()=>{download(result.blob,result.name);workflowTools?.markExported([result.record]);imageStatus(`已交給瀏覽器下載：${result.name}。請查看瀏覽器下載清單。`);}));body.append(title,meta,actions);card.append(stage,body);$('gallery').append(card);$('result-count').textContent=String(results.length);}
 $('convert').onclick=async()=>{
-  if(busy||!chosen().length)return;let options;try{options=pageTools.imageOptions();}catch(error){imageStatus(error.message,true);showImageResults();return;}const chosenPages=chosen(),dpi=Number($('dpi').value),type=$('format').value;clearResults();setBusy(true);stopping=false;showImageResults();imageStatus(`正在產生圖片，共 ${chosenPages.length} 頁 · ${dpi} DPI。完成後可在這裡複製或下載。`);$('cancel').hidden=false;$('progress').hidden=false;$('progress').max=chosenPages.length;$('progress').value=0;let total=0;
+  if(busy)return;
+  if(previewIds && !previewIds.size){rangeInput.focus();rangeInput.scrollIntoView({block:'center'});return;}
+  // Validate output options before retiring the previous batch.
+  if(!chosen().length)return;let options;try{options=pageTools.imageOptions();}catch(error){imageStatus(error.message,true);showImageResults();return;}if(previewIds)applyRange();
+  const chosenPages=chosen(),dpi=Number($('dpi').value),type=$('format').value;clearResults();setBusy(true);stopping=false;showImageResults();imageStatus(`正在產生圖片，共 ${chosenPages.length} 頁 · ${dpi} DPI。完成後可在這裡複製或下載。`);$('cancel').hidden=false;$('progress').hidden=false;$('progress').max=chosenPages.length;$('progress').value=0;let total=0;
   try{for(const page of chosenPages){if(stopping)break;const position=pages.indexOf(page)+1;imageStatus(`正在轉換第 ${position} 頁（${results.length+1} / ${chosenPages.length}）…`);const rendered=await renderBlob(sources.get(page.sourceId),page.index,dpi,type,false,page,options);if(stopping)break;if(total+rendered.blob.size>MAX_IMAGES)throw new Error('本次圖片超過 256 MB，請分批選取頁面轉換');const result={...rendered,record:page,position,type,get name(){return `${filename()}_p${String(position).padStart(3,'0')}_${rendered.dpi}dpi.${type==='png'?'png':'jpg'}`;},url:URL.createObjectURL(rendered.blob),thumbnail:URL.createObjectURL(await (await fetch(page.thumbnail)).blob())};results.push(result);total+=result.blob.size;appendResult(result);$('progress').value=results.length;await new Promise(resolve=>setTimeout(resolve,0));}imageStatus(stopping?`已停止，保留 ${results.length} 張已完成圖片。`:`完成！${results.length} 張圖片可複製或下載。`);}
   catch(error){imageStatus(stopping?`已停止，保留 ${results.length} 張已完成圖片。`:`轉換中斷：${error.message.replace(/。$/,'')}。${results.length?'已完成圖片仍可下載。':'尚未產生圖片，請調整設定後重試。'}`,!stopping);$('image-safe-retry').hidden=stopping||!/安全範圍|圖片太大/.test(error.message);}
   finally{$('cancel').hidden=true;$('cancel').disabled=false;$('progress').hidden=true;$('result-subtitle').textContent=`${results.length} 張 · ${type==='png'?'PNG':'JPG'} · 共 ${bytes(total)}${options.maxEdge?' · 長邊 ≤ '+options.maxEdge+' px':''}`;setBusy(false);if(results.length)showImageResults();}
@@ -277,11 +327,7 @@ for(const id of ['dpi','format','jpeg-quality','max-edge']) {
 $('download-all').onclick=async()=>{if(busy||!results.length)return;setBusy(true);imageStatus('正在打包圖片…');try{await new Promise(resolve=>setTimeout(resolve,30));const entries={};for(const result of results)entries[result.name]=new Uint8Array(await result.blob.arrayBuffer());download(new Blob([zipSync(entries,{level:0})],{type:'application/zip'}),`${filename()}_images.zip`);workflowTools?.markExported(results.map(result=>result.record));imageStatus(`已打包 ${results.length} 張圖片。請到瀏覽器下載清單查看 ${filename()}_images.zip。`);}catch{imageStatus('圖片打包失敗，請逐張下載或分批轉換。',true);}finally{setBusy(false);}};
 
 // The optional browser tool shares selection and output settings with the UI.
-if(document.modelContext?.registerTool){const lifecycle=new AbortController();window.addEventListener('pagehide',()=>lifecycle.abort(),{once:true});try{Promise.resolve(document.modelContext.registerTool({name:'configure_pdf_image_output',title:'選取頁面與設定圖片輸出',description:'Select current workspace page numbers and configure image resolution and format. Does not start conversion or download.',inputSchema:{type:'object',properties:{dpi:{type:'integer',enum:[150,300,450,600]},format:{type:'string',enum:['png','jpeg']},pages:{type:'string'}},required:['dpi','format','pages'],additionalProperties:false},annotations:{readOnlyHint:false,untrustedContentHint:false},execute(input){if(busy)throw new Error('正在處理檔案。');if(!input||![150,300,450,600].includes(input.dpi)||!['png','jpeg'].includes(input.format)||typeof input.pages!=='string')throw new Error('無效設定。');const indices=parsePages(input.pages,pages.length);selected=new Set(indices.map(i=>pages[i-1].id));$('dpi').value=String(input.dpi);$('format').value=input.format;resetRange();$('pages').value=input.pages;$('dpi').onchange();clearResults();drawPages();workflowTools?.savePreferences();return{dpi:input.dpi,format:input.format,selectedPages:indices};}},{signal:lifecycle.signal})).catch(()=>{});}catch{}}
-function pendingPageCount(){
-  if(!rangeInput.dataset.pending)return null;
-  try{return parsePages(rangeInput.value,pages.length).length;}catch{return 0;}
-}
+if(document.modelContext?.registerTool){const lifecycle=new AbortController();window.addEventListener('pagehide',()=>lifecycle.abort(),{once:true});try{Promise.resolve(document.modelContext.registerTool({name:'configure_pdf_image_output',title:'選取頁面與設定圖片輸出',description:'Select current workspace page numbers and configure image resolution and format. Does not start conversion or download.',inputSchema:{type:'object',properties:{dpi:{type:'integer',enum:[150,300,450,600]},format:{type:'string',enum:['png','jpeg']},pages:{type:'string'}},required:['dpi','format','pages'],additionalProperties:false},annotations:{readOnlyHint:false,untrustedContentHint:false},execute(input){if(busy)throw new Error('正在處理檔案。');if(!input||![150,300,450,600].includes(input.dpi)||!['png','jpeg'].includes(input.format)||typeof input.pages!=='string')throw new Error('無效設定。');const indices=parsePages(input.pages,pages.length);selected=new Set(indices.map(i=>pages[i-1].id));$('dpi').value=String(input.dpi);$('format').value=input.format;resetRange(input.pages);$('dpi').onchange();clearResults();drawPages();workflowTools?.savePreferences();return{dpi:input.dpi,format:input.format,selectedPages:indices};}},{signal:lifecycle.signal})).catch(()=>{});}catch{}}
 const sharedApi={$,pendingPageCount,embeddedDocument:embedded,temporaryCap:()=>workflowTools.temporaryCap(),getImageCount:()=>results.length,refreshToolHub:()=>hubTools?.refresh(),openMarks:(record,tool)=>annotationTools.openTool(record,pages.indexOf(record),tool),openCrop:record=>pageTools.openEditor(record,pages.indexOf(record)),projects:()=>projectTools,showTask:value=>taskTools.select(value),showAllTools:()=>taskTools?.showAll(),showTextTools:()=>taskTools?.showText(),layoutTemplate:()=>freeLayoutTools.template(),applyLayoutTemplate:(...args)=>freeLayoutTools.applyTemplate(...args),addFiles,duplicatePages,undo,redo,autosave:()=>autosaveTools,validateProject:async value=>{for(const source of value.project.sources){const doc=await PDFDocument.load(await value.documents.get(source.key).arrayBuffer(),{updateMetadata:false});if(doc.getPageCount()!==source.count||doc.isEncrypted)throw Error('專案來源 PDF 不完整或仍有加密。');}},getPages:()=>pages,getSources:()=>sources,getSourcePage,getTextPage,inspectNativeText,cancelRendering:()=>renderTask?.cancel(),recognizeRegion:(record,region)=>ocrTools.recognizeRegion(record,region),chosen,isBusy:()=>busy,setBusy,status,toast,filename,bytes,renderBlob,pageViewport,commitEdits,updateRecords,download,showImage,markExported:records=>workflowTools?.markExported(records),previewChosen:()=>proofTools.openChosen(),showProof:options=>proofTools.show(options),needsLeaveWarning:fallback=>autosaveTools?.needsWarning(fallback)??fallback,autosaveChanged:()=>autosaveTools?.changed(),hasLayoutContent:()=>freeLayoutTools?.isCreated()||false,hasLayoutDraft:()=>freeLayoutTools?.hasPending()||false,hasEditorDraft:()=>!!(pageTools?.hasDraft?.()||annotationTools?.hasDraft?.()||ocrTools?.hasDraft?.()),addLayoutPiece:record=>freeLayoutTools.addPiece(record),openFreeLayout:()=>$('free-layout').click(),layoutChanged:()=>{collectWorkspaceResources();drawSources();updateControls();}};
 annotationTools=installAnnotations(sharedApi);ocrTools=installOcr(sharedApi);
 impositionTools=installImposition(sharedApi);
@@ -411,9 +457,9 @@ autosaveTools=installAutosave({$,workspaceName,databaseName:projectTools.databas
 hubTools=installToolHub(sharedApi);
 productTools.connect(sharedApi);
 documentTabs=installDocumentTabs({
-  $,embedded,id:projectTools.active,canCreate:!!projectTools.create,create:projectTools.create,discardFailed:projectTools.discardFailed,
+  $,embedded,id:projectTools.active,rememberTab:projectTools.rememberTab,canCreate:!!projectTools.create,create:projectTools.create,discardFailed:projectTools.discardFailed,
   name:workspaceName,addFiles,refreshToolHub:sharedApi.refreshToolHub,recent:()=>projectTools.storageList(),
-  count:()=>chosen().length,isBusy:()=>busy,status,download,
+  count:()=>chosen().length,editingRange:()=>previewIds!==null,isBusy:()=>busy,status,download,
   autosaveEnabled:()=>autosaveTools.isEnabled(),
   needsWarning:()=>autosaveTools.needsWarning(workflowTools.hasPending()),
   copy:copyDocumentPages,paste:pasteDocumentPages,

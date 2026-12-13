@@ -1,4 +1,4 @@
-import {openDraftStore, validateDraft, validateDraftMetadata, DraftConflict} from './draft-store.mjs?v=20261213-selection';
+import {openDraftStore, validateDraft, validateDraftMetadata, DraftConflict} from './draft-store.mjs?v=20261213-range';
 
 export function installAutosave(api) {
   const {$} = api, legacy = 'shijian.autosave.enabled', preference = legacy + '.' + api.databaseName;

@@ -1,6 +1,6 @@
-import {pdfCanvasContext} from './pdf-canvas.mjs?v=20261213-selection';
+import {pdfCanvasContext} from './pdf-canvas.mjs?v=20261213-range';
 import * as pdfjs from './vendor/pdfjs/pdf.mjs';
-import {assemblePdf} from './editor-core.mjs?v=20261213-selection';
+import {assemblePdf} from './editor-core.mjs?v=20261213-range';
 
 export function installPdfProof(api) {
   const {$} = api;

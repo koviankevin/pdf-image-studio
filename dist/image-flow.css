@@ -142,3 +142,8 @@ body[data-workflow="capture"].has-quick-actions .task-panel #tool-catalog>summar
 #range-notice { margin:8px 0; font-size:.88rem; }
 #range-notice:empty { display:none; }
 #range-notice.error { color:#9f342b; }
+
+#cancel-range:not([hidden]) { float:right; margin:6px 0 6px 10px; min-height:40px; }
+#range-notice:not(:empty) { min-height:44px; padding-top:5px; }
+#range-notice + .field-hint, #selection-actions { clear:both; }
+#previous-images { color:#804516; margin:6px 0; }

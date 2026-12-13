@@ -86,20 +86,22 @@ export function installTasks(api) {
     for (const button of $('task-options').children) button.disabled = api.isBusy();
     start.disabled = !canStart();
     const selected = api.chosen(), total = api.getPages().length;
+    if(task==='layout')start.textContent=api.hasLayoutContent()?'繼續編輯 A4 自由排版':
+      api.pendingPageCount()===0?'請先修正頁碼':'開啟 A4 自由排版';
     $('task-impose').disabled = api.isBusy() || !selected.length;
     $('selection-actions').hidden = !total || task !== 'capture';
-    const pending = api.pendingPageCount(), count = pending ?? selected.length;
+    const pending = api.pendingPageCount(), count = selected.length;
     const disabled = api.isBusy() || (!count && pending === null);
     $('convert-selected').disabled = $('convert').disabled = disabled;
     $('convert-selected').textContent = pending === 0 ? '檢查頁碼' : count ? '產生所選 ' + count + ' 張圖片' : '請先選擇頁面';
     $('convert').textContent = pending === 0 ? '檢查頁碼' : count ? '產生圖片（' + count + ' 張）' : '產生圖片';
     if (results.hidden || task !== 'capture' || results.nextElementSibling === $('page-grid')) $('return-results').hidden = true;
     $('image-scope').hidden = !total || task !== 'capture';
-    $('image-scope').querySelector('span').textContent = pending === 0 ? '請確認頁碼' : (pending === null ? '已選 ' : '將選取 ') + count + ' / ' + total + ' 頁';
+    $('image-scope').querySelector('span').textContent = pending === 0 ? '請確認頁碼' : (pending === null ? '已選 ' : '預選 ') + count + ' / ' + total + ' 頁';
     $('image-scope').querySelector('button').disabled = api.isBusy();
     if (task === 'organize') {
       const files = new Set(selected.map(p=>p.sourceId)).size;
-      start.textContent = !files ? '請加入並勾選頁面' : (files > 1 ? '預覽合併結果' : '預覽這份 PDF') + '（' + files + ' 份來源 · ' + selected.length + ' 頁）';
+      start.textContent = !files ? (pending===0 ? '請先修正頁碼' : total ? '請先勾選頁面' : '請加入並勾選頁面') : (files > 1 ? '預覽合併結果' : '預覽這份 PDF') + '（' + files + ' 份來源 · ' + selected.length + ' 頁）';
     }
   }
   function apply(value) {

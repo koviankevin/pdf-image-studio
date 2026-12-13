@@ -1,13 +1,32 @@
-import {openProjectCatalog,projectDB} from './project-catalog.mjs?v=20261213-selection';
-import {openDraftStore} from './draft-store.mjs?v=20261213-selection';
-import {packProject,unpackProject} from './project-files.mjs?v=20261213-selection';
-import {inspectStoredWorkspace} from './storage-summary.mjs?v=20261213-selection';
+import {openProjectCatalog,projectDB} from './project-catalog.mjs?v=20261213-range';
+import {openDraftStore} from './draft-store.mjs?v=20261213-range';
+import {packProject,unpackProject} from './project-files.mjs?v=20261213-range';
+import {inspectStoredWorkspace} from './storage-summary.mjs?v=20261213-range';
 
 export async function installProjects(api){
   const {$}=api;
   document.querySelector('.settings').insertAdjacentHTML('afterbegin',`<section class="step project-panel"><details id="project-panel"><summary>工作區與專案備份<span id="project-badge" class="project-badge"></span></summary><p id="project-current" class="field-hint"></p><label class="field-label" for="project-name">目前工作區名稱</label><input id="project-name" maxlength="80" value="原有工作區"><button id="project-rename" class="secondary full">儲存名稱</button><label class="field-label" for="project-list">已保存的工作區</label><select id="project-list"></select><div class="free-pair"><button id="project-open" class="secondary">開啟選取</button><button id="project-new" class="secondary">新增工作區</button></div><button id="project-delete" class="secondary danger full">刪除選取工作區</button><div class="free-pair"><button id="project-backup" class="secondary">下載專案備份</button><button id="project-import" class="secondary">匯入專案備份</button></div><input id="project-file" type="file" accept=".shijian,.zip" hidden><p class="field-hint">切換前會儲存目前工作區。專案備份可在另一台電腦繼續編輯，包含文件與草稿，未加密且不含原 PDF 密碼。關閉自動儲存只清除目前工作區的草稿。</p><p id="project-status" class="field-hint" role="status"></p></details></section>`);
   let catalog,active='legacy',working=false,navigating=false,items=[],renderedName;
   const embedded=api.embeddedDocument;
+  // Keep each browser tab independent. Never open a deleted, missing or empty draft.
+  const resumeKey='shijian.resume-tab.v1';
+  function rememberTab(id){
+    try {
+      if(id)sessionStorage.setItem(resumeKey,id);
+      else sessionStorage.removeItem(resumeKey);
+    } catch { /* The ordinary project selector still works. */ }
+  }
+  async function initialWorkspace(value){
+    if(embedded)return embedded.id;
+    try{
+      const id=sessionStorage.getItem(resumeKey);
+      if(id && id!==value.active && value.projects.some(item=>item.id===id&&!item.deleting)){
+        const previous=await inspectStoredWorkspace(projectDB(id));
+        if(previous.hasDraft)return id;
+      }
+    }catch{ /* Optional shortcut. Keep the primary workspace on read failure. */ }
+    return value.active;
+  }
   $('project-open').parentElement.insertAdjacentHTML('afterend','<button id="project-open-tab" class="secondary full">在文件分頁開啟</button>');
   $('project-open').hidden=$('project-new').hidden=!!embedded;
   const say=(text,error=false)=>{$('project-status').textContent=text;$('project-status').classList.toggle('error',error);};
@@ -33,12 +52,13 @@ export async function installProjects(api){
       return;
     }
     await catalog.activate(id);
+    rememberTab(null);
     reloadCurrent();
   }
   try{
     catalog=await openProjectCatalog();
     for(let attempt=0;attempt<3;attempt++){
-      try{const value=await catalog.read();active=embedded?.id??value.active;if(!value.projects.some(item=>item.id===active&&!item.deleting))throw Error('找不到工作區。');if(!embedded)await catalog.activate(active);await list();break;}
+      try{const value=await catalog.read();active=await initialWorkspace(value);if(!value.projects.some(item=>item.id===active&&!item.deleting))throw Error('找不到工作區。');if(!embedded)await catalog.activate(active);await list();break;}
       catch(error){if(attempt===2)throw error;}
     }
   }catch(error){catalog?.close();catalog=null;active=null;say(`工作區清單暫時無法使用：${error.message}。本次無法自動儲存，請下載文件或專案備份。`,true);}
@@ -66,7 +86,7 @@ export async function installProjects(api){
     try{await store.write(0,value.project,value.documents,value.assets);}catch(error){store.close();await catalog.remove(id);throw error;}finally{store.close();}
     await switchTo(id,value.name);
   }).finally(()=>{$('project-file').value='';});};
-  refresh();return {databaseName:catalog?projectDB(active):null,refresh,active,reloadCurrent,backupWorkspace,deleteWorkspace,
+  refresh();return {databaseName:catalog?projectDB(active):null,refresh,active,rememberTab,reloadCurrent,backupWorkspace,deleteWorkspace,
     name:()=>items.find(item=>item.id===active)?.name,
     create:catalog?async name=>{const id=await catalog.add(name);await list();return id;}:null,
     async discardFailed(id){

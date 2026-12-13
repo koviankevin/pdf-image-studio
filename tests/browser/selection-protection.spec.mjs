@@ -166,9 +166,17 @@ test('mobile reselect, Enter, invalid range and current names for single and ZIP
   await expect(page.locator('#result-count')).toHaveText('1');
   await expect(page.locator('#gallery')).toContainText('第 2 頁');
   await page.locator('#pages').fill('9');
+  await expect(page.locator('#result-count')).toHaveText('1');
   await page.locator('#convert').click();
   await expect(page.locator('#range-notice')).toContainText('頁碼須');
-  await expect(page.locator('#result-count')).toHaveText('0');
+  await expect(page.locator('#previous-images')).toBeVisible();
+  const previous=unzipSync(await downloadBytes(page,page.locator('#download-all')));
+  expect(Object.keys(previous)).toEqual(['原稿_p002_150dpi.png']);
+  await page.locator('#pages').fill('');
+  await page.locator('#cancel-range').click();
+  await expect(page.locator('#pages')).toHaveValue('2');
+  await expect(page.locator('#result-count')).toHaveText('1');
+  await expect(page.locator('#previous-images')).toBeHidden();
   await page.locator('#select-none').click();
   await page.locator('#pages').fill('2,4');
   await expect(page.locator('#convert')).toContainText('2 張');

@@ -2,9 +2,9 @@
 window.addEventListener('dragover', event => event.preventDefault());
 window.addEventListener('drop', event => event.preventDefault());
 let productShell;
-import('./product-tools.mjs?v=20261213-selection').then(module=>{
+import('./product-tools.mjs?v=20261213-range').then(module=>{
   productShell=module.installProductShell();
-  return import('./workspace.mjs?v=20261213-selection');
+  return import('./workspace.mjs?v=20261213-range');
 }).catch(() => {
   productShell?.unavailable();
   const status = document.getElementById('status');
