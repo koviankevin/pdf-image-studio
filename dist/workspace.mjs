@@ -1,6 +1,6 @@
 import {installToolHub} from './tool-hub.mjs?v=20261213-range';
 import {pdfCanvasContext} from './pdf-canvas.mjs?v=20261213-range';
-import {installProductShell} from './product-tools.mjs?v=20261213-range';
+import {installProductShell} from './product-tools.mjs?v=20261213-resume';
 import {installTasks} from './task-tools.mjs?v=20261213-range';
 import {installCompare} from './compare-tools.mjs?v=20261213-range';
 import {installTemplates} from './template-tools.mjs?v=20261213-range';
@@ -9,16 +9,16 @@ import {PDFDocument} from './vendor/pdf-lib/pdf-lib.mjs';
 import {zipSync} from './vendor/fflate/fflate.mjs';
 import {parsePages,withDensity,dimensions} from './utils.mjs';
 import {movePages,assemblePdf,viewportCrop} from './editor-core.mjs?v=20261213-range';
-import {installPageTools} from './page-tools.mjs?v=20261213-range';
+import {installPageTools} from './page-tools.mjs?v=20261213-resume';
 import {installAnnotations} from './annotation-tools.mjs?v=20261213-range';
 import {installOcr} from './ocr-tools.mjs?v=20261213-range';
 import {imageToPdf} from './document-model.mjs?v=20261213-range';
-import {installImposition} from './imposition-tools.mjs?v=20261213-range';
+import {installImposition} from './imposition-tools.mjs?v=20261213-resume';
 import {installWorkflow} from './workflow-tools.mjs?v=20261213-range';
-import {installPdfProof} from './pdf-proof.mjs?v=20261213-range';
+import {installPdfProof} from './pdf-proof.mjs?v=20261213-resume';
 import {installFreeLayout} from './free-layout-tools.mjs?v=20261213-range';
 import {installAutosave} from './autosave-tools.mjs?v=20261213-range';
-import {installProjects} from './project-tools.mjs?v=20261213-range';
+import {installProjects} from './project-tools.mjs?v=20261213-resume';
 import {embeddedDocument,installDocumentTabs} from './document-tabs.mjs?v=20261213-range';
 import {installDocumentSearch} from './document-search.mjs?v=20261213-range';
 import {installPageOperations} from './page-operations.mjs?v=20261213-range';
@@ -70,7 +70,13 @@ function updateControls(selectionOnly=false){
   hubTools?.refresh();
 }
 function clearResults(){ $('previous-images').hidden=true;if($('return-results'))$('return-results').hidden=true;$('image-changed').hidden=true;for(const result of results){URL.revokeObjectURL(result.url);URL.revokeObjectURL(result.thumbnail);}results=[];$('gallery').replaceChildren();$('image-results').hidden=true;$('result-count').textContent='0';$('result-subtitle').textContent='';$('image-status').hidden=true;$('image-safe-retry').hidden=true;pageTools?.invalidateEstimate();}
-function snapshot(){future=[];history.push({pages:[...pages],selected:new Set(selected)});if(history.length>30)history.shift();}
+function snapshot(){
+  // Record the visible selection so undo and redo preserve the user's page choice.
+  if(previewIds?.size)selected=new Set(previewIds);
+  future=[];
+  history.push({pages:[...pages],selected:new Set(selected)});
+  if(history.length>30)history.shift();
+}
 function collectWorkspaceResources(){
   const live=new Set(),liveSources=new Set();
   for(const records of [pages,...history.map(state=>state.pages),...future.map(state=>state.pages),freeLayoutTools?.retainedRecords()||[]])for(const page of records){live.add(page.thumbnail);liveSources.add(page.sourceId);}
@@ -169,7 +175,7 @@ async function commitEdits(edits,{signal,onProgress}={}){
 async function rotatePages(items){if(busy||!items.length)return;try{await commitEdits(items.map(page=>({...page,rotation:((page.rotation||0)+90)%360})));}catch(error){status(`旋轉失敗：${error.message}`,true);}}
 $('rotate-selected').onclick=()=>rotatePages(chosen());
 async function addFiles(files,{replaceId,insertAt}={}){
-  if(busy){toast('請等待目前的處理完成。');return;}if(typeof files!=='function'){files=Array.from(files);if(!files.length)return;}setBusy(true);clearResults();workflowTools?.restoreCap();const errors=[];let added=0;
+  if(busy){toast('請等待目前的處理完成。');return;}if(typeof files!=='function'){files=Array.from(files);if(!files.length)return;}setBusy(true);const errors=[];let added=0;
   try{files=Array.from(typeof files==='function'?await files():files);for(const file of files){let task,pdf,source,committed=false,password='',cancelled=false;const thumbnails=[];
     try{
       const isImage=/\.(png|jpe?g)$/i.test(file.name)||['image/png','image/jpeg'].includes(file.type);
@@ -188,7 +194,10 @@ async function addFiles(files,{replaceId,insertAt}={}){
       const indices=replaceId?[replacement]:Array.from({length:pdf.numPages},(_,i)=>i);
       const newPages=[];for(const index of indices){status(`正在建立 ${file.name} 的縮圖（${index+1} / ${pdf.numPages}）…`);const {blob}=await renderBlob(source,index,72,'jpeg',true);const thumbnail=URL.createObjectURL(blob);thumbnails.push(thumbnail);thumbnailUrls.add(thumbnail);newPages.push({id:replaceId||`${source.id}-p${index}`,sourceId:source.id,index,thumbnail});}
       if(replaceId||insertAt!==undefined)snapshot();else{history=[];future=[];}
-      sources.set(source.id,source);if(replaceId){const index=pages.findIndex(p=>p.id===replaceId);if(index<0)throw Error('找不到要替換的頁面');pages=pages.map((page,i)=>i===index?newPages[0]:page);}else if(insertAt!==undefined)pages=[...pages.slice(0,insertAt),...newPages,...pages.slice(insertAt)];else pages.push(...newPages);for(const page of newPages)selected.add(page.id);committed=true;added++;resetRange();collectWorkspaceResources();drawSources();drawPages();
+      sources.set(source.id,source);if(replaceId){const index=pages.findIndex(p=>p.id===replaceId);if(index<0)throw Error('找不到要替換的頁面');pages=pages.map((page,i)=>i===index?newPages[0]:page);}else if(insertAt!==undefined)pages=[...pages.slice(0,insertAt),...newPages,...pages.slice(insertAt)];else pages.push(...newPages);for(const page of newPages)selected.add(page.id);committed=true;
+      // Invalid files and cancelled password/replacement prompts leave the gallery usable.
+      if(!added){clearResults();workflowTools?.restoreCap();}
+      added++;resetRange();collectWorkspaceResources();drawSources();drawPages();
     }catch(error){errors.push(`${file.name}：${cancelled?'已取消加入':error.name==='InvalidPDFException'?'無法讀取 PDF，檔案可能已損毀。請重新選擇檔案。':error.message||'無法讀取這份文件'}`);}
     finally{password='';if(!committed){for(const url of thumbnails){URL.revokeObjectURL(url);thumbnailUrls.delete(url);}await task?.destroy().catch(()=>{});}}
   }
@@ -223,7 +232,8 @@ function resetRange(value=''){
   rangeInput.removeAttribute('aria-invalid');
   rangeNotice.textContent='';
   rangeNotice.classList.remove('error');
-  cancelRange.hidden=$('previous-images').hidden=true;
+  cancelRange.hidden=true;
+  $('previous-images').hidden=!results.length || (results.length===selected.size && results.every(r=>selected.has(r.record.id)));
 }
 function readRange(){
   return new Set(parsePages(rangeInput.value,pages.length).map(i=>pages[i-1].id));
@@ -257,6 +267,7 @@ rangeInput.oninput=()=>{
   rangeInput.removeAttribute('aria-invalid');
   rangeNotice.classList.remove('error');
   cancelRange.hidden=false;
+  if($('status').textContent==='已選取 '+selected.size+' 頁。')status('');
   try{
     previewIds=readRange();
     rangeNotice.textContent='預選 '+previewIds.size+' 頁，可直接輸出。要整理頁面，請按「套用」或 Enter。';
@@ -294,7 +305,16 @@ function download(blob,name){
   if(embedded){embedded.host.download(blob,name);return;}
   const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
-$('export-pdf').onclick=async()=>{if(busy||!chosen().length)return;setBusy(true);status('正在合併選取的頁面…');try{await new Promise(resolve=>setTimeout(resolve,30));const records=[...chosen()],data=await assemblePdf(records,sources,filename());download(new Blob([data],{type:'application/pdf'}),`${filename()}.pdf`);workflowTools?.markExported(records);status(`已輸出 ${chosen().length} 頁的新 PDF，請查看瀏覽器的下載項目。`);}catch(error){status(`PDF 輸出失敗：${error.message}。工作區已保留，可重試。`,true);}finally{setBusy(false);}};
+// Only exports driven by the checked pages confirm a pending range. Custom splits,
+// independent A4 layouts and downloads of old images leave it cancellable.
+function markSelectionExported(records){
+  workflowTools.markExported(records);
+  if(!previewIds?.size)return;
+  selected=previewIds;
+  resetRange(rangeInput.value);
+  updateControls();
+}
+$('export-pdf').onclick=async()=>{if(busy||!chosen().length)return;setBusy(true);status('正在合併選取的頁面…');try{await new Promise(resolve=>setTimeout(resolve,30));const records=[...chosen()],data=await assemblePdf(records,sources,filename());download(new Blob([data],{type:'application/pdf'}),`${filename()}.pdf`);markSelectionExported(records);status(`已輸出 ${chosen().length} 頁的新 PDF，請查看瀏覽器的下載項目。`);}catch(error){status(`PDF 輸出失敗：${error.message}。工作區已保留，可重試。`,true);}finally{setBusy(false);}};
 
 function showImage(url,title){$('preview-image').src=url;$('preview-title').textContent=title;if(!$('preview-dialog').open)$('preview-dialog').showModal();}
 let previewUrl=null;
@@ -328,7 +348,7 @@ $('download-all').onclick=async()=>{if(busy||!results.length)return;setBusy(true
 
 // The optional browser tool shares selection and output settings with the UI.
 if(document.modelContext?.registerTool){const lifecycle=new AbortController();window.addEventListener('pagehide',()=>lifecycle.abort(),{once:true});try{Promise.resolve(document.modelContext.registerTool({name:'configure_pdf_image_output',title:'選取頁面與設定圖片輸出',description:'Select current workspace page numbers and configure image resolution and format. Does not start conversion or download.',inputSchema:{type:'object',properties:{dpi:{type:'integer',enum:[150,300,450,600]},format:{type:'string',enum:['png','jpeg']},pages:{type:'string'}},required:['dpi','format','pages'],additionalProperties:false},annotations:{readOnlyHint:false,untrustedContentHint:false},execute(input){if(busy)throw new Error('正在處理檔案。');if(!input||![150,300,450,600].includes(input.dpi)||!['png','jpeg'].includes(input.format)||typeof input.pages!=='string')throw new Error('無效設定。');const indices=parsePages(input.pages,pages.length);selected=new Set(indices.map(i=>pages[i-1].id));$('dpi').value=String(input.dpi);$('format').value=input.format;resetRange(input.pages);$('dpi').onchange();clearResults();drawPages();workflowTools?.savePreferences();return{dpi:input.dpi,format:input.format,selectedPages:indices};}},{signal:lifecycle.signal})).catch(()=>{});}catch{}}
-const sharedApi={$,pendingPageCount,embeddedDocument:embedded,temporaryCap:()=>workflowTools.temporaryCap(),getImageCount:()=>results.length,refreshToolHub:()=>hubTools?.refresh(),openMarks:(record,tool)=>annotationTools.openTool(record,pages.indexOf(record),tool),openCrop:record=>pageTools.openEditor(record,pages.indexOf(record)),projects:()=>projectTools,showTask:value=>taskTools.select(value),showAllTools:()=>taskTools?.showAll(),showTextTools:()=>taskTools?.showText(),layoutTemplate:()=>freeLayoutTools.template(),applyLayoutTemplate:(...args)=>freeLayoutTools.applyTemplate(...args),addFiles,duplicatePages,undo,redo,autosave:()=>autosaveTools,validateProject:async value=>{for(const source of value.project.sources){const doc=await PDFDocument.load(await value.documents.get(source.key).arrayBuffer(),{updateMetadata:false});if(doc.getPageCount()!==source.count||doc.isEncrypted)throw Error('專案來源 PDF 不完整或仍有加密。');}},getPages:()=>pages,getSources:()=>sources,getSourcePage,getTextPage,inspectNativeText,cancelRendering:()=>renderTask?.cancel(),recognizeRegion:(record,region)=>ocrTools.recognizeRegion(record,region),chosen,isBusy:()=>busy,setBusy,status,toast,filename,bytes,renderBlob,pageViewport,commitEdits,updateRecords,download,showImage,markExported:records=>workflowTools?.markExported(records),previewChosen:()=>proofTools.openChosen(),showProof:options=>proofTools.show(options),needsLeaveWarning:fallback=>autosaveTools?.needsWarning(fallback)??fallback,autosaveChanged:()=>autosaveTools?.changed(),hasLayoutContent:()=>freeLayoutTools?.isCreated()||false,hasLayoutDraft:()=>freeLayoutTools?.hasPending()||false,hasEditorDraft:()=>!!(pageTools?.hasDraft?.()||annotationTools?.hasDraft?.()||ocrTools?.hasDraft?.()),addLayoutPiece:record=>freeLayoutTools.addPiece(record),openFreeLayout:()=>$('free-layout').click(),layoutChanged:()=>{collectWorkspaceResources();drawSources();updateControls();}};
+const sharedApi={$,pendingPageCount,embeddedDocument:embedded,temporaryCap:()=>workflowTools.temporaryCap(),getImageCount:()=>results.length,refreshToolHub:()=>hubTools?.refresh(),openMarks:(record,tool)=>annotationTools.openTool(record,pages.indexOf(record),tool),openCrop:record=>pageTools.openEditor(record,pages.indexOf(record)),projects:()=>projectTools,showTask:value=>taskTools.select(value),showAllTools:()=>taskTools?.showAll(),showTextTools:()=>taskTools?.showText(),layoutTemplate:()=>freeLayoutTools.template(),applyLayoutTemplate:(...args)=>freeLayoutTools.applyTemplate(...args),addFiles,duplicatePages,undo,redo,autosave:()=>autosaveTools,validateProject:async value=>{for(const source of value.project.sources){const doc=await PDFDocument.load(await value.documents.get(source.key).arrayBuffer(),{updateMetadata:false});if(doc.getPageCount()!==source.count||doc.isEncrypted)throw Error('專案來源 PDF 不完整或仍有加密。');}},getPages:()=>pages,getSources:()=>sources,getSourcePage,getTextPage,inspectNativeText,cancelRendering:()=>renderTask?.cancel(),recognizeRegion:(record,region)=>ocrTools.recognizeRegion(record,region),chosen,isBusy:()=>busy,setBusy,status,toast,filename,bytes,renderBlob,pageViewport,commitEdits,updateRecords,download,showImage,markSelectionExported,markExported:records=>workflowTools?.markExported(records),previewChosen:()=>proofTools.openChosen(),showProof:options=>proofTools.show(options),needsLeaveWarning:fallback=>autosaveTools?.needsWarning(fallback)??fallback,autosaveChanged:()=>autosaveTools?.changed(),hasLayoutContent:()=>freeLayoutTools?.isCreated()||false,hasLayoutDraft:()=>freeLayoutTools?.hasPending()||false,hasEditorDraft:()=>!!(pageTools?.hasDraft?.()||annotationTools?.hasDraft?.()||ocrTools?.hasDraft?.()),addLayoutPiece:record=>freeLayoutTools.addPiece(record),openFreeLayout:()=>$('free-layout').click(),layoutChanged:()=>{collectWorkspaceResources();drawSources();updateControls();}};
 annotationTools=installAnnotations(sharedApi);ocrTools=installOcr(sharedApi);
 impositionTools=installImposition(sharedApi);
 pageTools=installPageTools(sharedApi);

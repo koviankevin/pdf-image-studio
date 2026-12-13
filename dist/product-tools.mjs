@@ -1,5 +1,5 @@
-import {PRODUCT_VERSION,RELEASE_DATE,RELEASE_CHANNEL,diagnosticSnapshot,backupState,readableBytes,readableDate,issueCodes,validateReleaseInfo} from './product-core.mjs?v=20261213-range';
-import {release} from './release-info.mjs?v=20261213-range';
+import {PRODUCT_VERSION,RELEASE_DATE,RELEASE_CHANNEL,diagnosticSnapshot,backupState,readableBytes,readableDate,issueCodes,validateReleaseInfo} from './product-core.mjs?v=20261213-resume';
+import {release} from './release-info.mjs?v=20261213-resume';
 
 let installed;
 export function installProductShell(){

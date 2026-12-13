@@ -81,7 +81,7 @@ export function installPdfProof(api) {
   function openChosen() {
     if (api.isBusy() || !api.chosen().length) return;
     const records = [...api.chosen()], title = api.filename();
-    show({title, build: signal => assemblePdf(records, api.getSources(), title, {signal}), onDownload: () => api.markExported(records)});
+    show({title, build: signal => assemblePdf(records, api.getSources(), title, {signal}), onDownload: () => api.markSelectionExported(records)});
   }
   $('preview-pdf').onclick = openChosen;
   return {show, openChosen};

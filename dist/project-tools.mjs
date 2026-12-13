@@ -1,31 +1,38 @@
 import {openProjectCatalog,projectDB} from './project-catalog.mjs?v=20261213-range';
 import {openDraftStore} from './draft-store.mjs?v=20261213-range';
 import {packProject,unpackProject} from './project-files.mjs?v=20261213-range';
-import {inspectStoredWorkspace} from './storage-summary.mjs?v=20261213-range';
+import {inspectStoredWorkspace} from './storage-summary.mjs?v=20261213-resume';
 
 export async function installProjects(api){
   const {$}=api;
   document.querySelector('.settings').insertAdjacentHTML('afterbegin',`<section class="step project-panel"><details id="project-panel"><summary>工作區與專案備份<span id="project-badge" class="project-badge"></span></summary><p id="project-current" class="field-hint"></p><label class="field-label" for="project-name">目前工作區名稱</label><input id="project-name" maxlength="80" value="原有工作區"><button id="project-rename" class="secondary full">儲存名稱</button><label class="field-label" for="project-list">已保存的工作區</label><select id="project-list"></select><div class="free-pair"><button id="project-open" class="secondary">開啟選取</button><button id="project-new" class="secondary">新增工作區</button></div><button id="project-delete" class="secondary danger full">刪除選取工作區</button><div class="free-pair"><button id="project-backup" class="secondary">下載專案備份</button><button id="project-import" class="secondary">匯入專案備份</button></div><input id="project-file" type="file" accept=".shijian,.zip" hidden><p class="field-hint">切換前會儲存目前工作區。專案備份可在另一台電腦繼續編輯，包含文件與草稿，未加密且不含原 PDF 密碼。關閉自動儲存只清除目前工作區的草稿。</p><p id="project-status" class="field-hint" role="status"></p></details></section>`);
   let catalog,active='legacy',working=false,navigating=false,items=[],renderedName;
   const embedded=api.embeddedDocument;
-  // Keep each browser tab independent. Never open a deleted, missing or empty draft.
-  const resumeKey='shijian.resume-tab.v1';
-  function rememberTab(id){
+  // The shared catalog is the default for a new browser tab. An existing tab
+  // owns its primary workspace (even if empty) and an optional saved child.
+  const primaryKey='shijian.primary-tab.v1',resumeKey='shijian.resume-tab.v1';
+  function rememberTab(child,primary=active){
+    if(embedded||!primary)return;
     try {
-      if(id)sessionStorage.setItem(resumeKey,id);
+      sessionStorage.setItem(primaryKey,primary);
+      if(child)sessionStorage.setItem(resumeKey,child);
       else sessionStorage.removeItem(resumeKey);
     } catch { /* The ordinary project selector still works. */ }
   }
   async function initialWorkspace(value){
     if(embedded)return embedded.id;
+    const exists=id=>value.projects.some(item=>item.id===id&&!item.deleting);
+    let primary=value.active;
     try{
-      const id=sessionStorage.getItem(resumeKey);
-      if(id && id!==value.active && value.projects.some(item=>item.id===id&&!item.deleting)){
-        const previous=await inspectStoredWorkspace(projectDB(id));
-        if(previous.hasDraft)return id;
+      const id=sessionStorage.getItem(primaryKey) || sessionStorage.getItem('shijian.closed-document.v1');
+      if(exists(id))primary=id;
+      const child=sessionStorage.getItem(resumeKey);
+      if(child && child!==primary && exists(child)){
+        const previous=await inspectStoredWorkspace(projectDB(child));
+        if(previous.hasDraft)return child;
       }
-    }catch{ /* Optional shortcut. Keep the primary workspace on read failure. */ }
-    return value.active;
+    }catch{ /* Keep this tab's primary when the optional draft cannot be read. */ }
+    return primary;
   }
   $('project-open').parentElement.insertAdjacentHTML('afterend','<button id="project-open-tab" class="secondary full">在文件分頁開啟</button>');
   $('project-open').hidden=$('project-new').hidden=!!embedded;
@@ -52,7 +59,7 @@ export async function installProjects(api){
       return;
     }
     await catalog.activate(id);
-    rememberTab(null);
+    rememberTab(null,id);
     reloadCurrent();
   }
   try{

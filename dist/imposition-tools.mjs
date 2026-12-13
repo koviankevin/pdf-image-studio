@@ -91,7 +91,7 @@ export function installImposition(api) {
     if (!doc) return; current += delta; const version = serial;
     try { await draw(version); } catch (error) { if (version === serial && dialog.open) say(`預覽失敗：${error.message}`, true); }
   };
-  $('nup-download').onclick = () => { if (data) { api.download(new Blob([data], {type: 'application/pdf'}), `${api.filename()}_A4拼版.pdf`); api.markExported(records);say('已下載 A4 拼版 PDF，請查看瀏覽器的下載項目。'); } };
+  $('nup-download').onclick = () => { if (data) { api.download(new Blob([data], {type: 'application/pdf'}), `${api.filename()}_A4拼版.pdf`); api.markSelectionExported(records);say('已下載 A4 拼版 PDF，請查看瀏覽器的下載項目。'); } };
   $('nup-free').onclick=()=>{dialog.addEventListener('close',()=>api.openFreeLayout(),{once:true});dialog.close();};
   $('nup-close').onclick = () => dialog.close();
   dialog.addEventListener('close', () => { ++serial; clearTimeout(timer); controller?.abort(); data = null; records = []; render?.cancel(); queue = queue.then(dispose); $('nup-canvas').width = $('nup-canvas').height = 0; api.setBusy(false); });

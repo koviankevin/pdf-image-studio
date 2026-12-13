@@ -29,7 +29,10 @@ export function installPageTools(api){
   $('split-pdf').onclick=async()=>{
     if(api.isBusy())return;let groups;try{groups=splitGroups();if(!groups.length)throw new Error('請先選取要拆分的頁面。');}catch(error){api.status(error.message,true);return;}api.setBusy(true);
     try{const entries={},name=api.filename();let total=0;for(let i=0;i<groups.length;i++){api.status(`正在建立拆分 PDF（${i+1} / ${groups.length}）…`);const data=await assemblePdf(groups[i],api.getSources(),`${name} ${i+1}`);total+=data.length;if(total>256*1024*1024)throw new Error('拆分結果超過 256 MB，請減少範圍後分批處理');entries[`${name}_part${String(i+1).padStart(3,'0')}.pdf`]=data;await new Promise(resolve=>setTimeout(resolve,0));}
-      api.download(new Blob([zipSync(entries,{level:0})],{type:'application/zip'}),`${name}_split.zip`);api.markExported(groups.flat());api.status(`已將 ${groups.length} 份 PDF 打包下載，頁面皆已套用旋轉與裁切。`);
+      api.download(new Blob([zipSync(entries,{level:0})],{type:'application/zip'}),`${name}_split.zip`);
+      if($('split-mode').value==='each')api.markSelectionExported(groups.flat());
+      else api.markExported(groups.flat());
+      api.status(`已將 ${groups.length} 份 PDF 打包下載，頁面皆已套用旋轉與裁切。`);
     }catch(error){api.status(`拆分失敗：${error.message}。工作區仍保留。`,true);}finally{api.setBusy(false);}
   };
 

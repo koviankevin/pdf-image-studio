@@ -1,4 +1,4 @@
-export const PRODUCT_VERSION='1.2.2';
+export const PRODUCT_VERSION='1.2.3';
 export const RELEASE_DATE='2026-12-13';
 export const RELEASE_CHANNEL='正式版';
 export const issueCodes=new Set(['APP_RUNTIME','ASYNC_TASK','OPERATION_FAILED','FILE_IMPORT','PDF_EXPORT','IMAGE_EXPORT','STORAGE','BACKUP','DEMO','UPDATE']);
